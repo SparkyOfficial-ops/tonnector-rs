@@ -1,0 +1,13 @@
+/target
+**/*.rs.bk
+*.pdb
+.DS_Store
+Thumbs.db
+.env
+.env.*
+tonnector.local.toml
+tonnector-state.json
+examples/*/node_modules
+examples/*/dist
+examples/*/test-results
+examples/*/playwright-report

@@ -1,0 +1,44 @@
+# Example configuration file for tonnector-rs
+# Usage: tonnector --config tonnector.toml
+
+[server]
+host = "127.0.0.1"
+port = 8080
+# Optional public URL override when running behind a tunnel/proxy
+# public_url = "http://127.0.0.1:8080"
+
+[wallet]
+# "testnet" (-3) or "mainnet" (-239)
+network = "testnet"
+# "v4r2" or "v5r1"
+version = "v4r2"
+workchain = 0
+# Deterministic seed index (used when neither private_key nor mnemonic is set)
+seed_index = 0
+# Optional: 64-char hex Ed25519 seed
+# private_key = ""
+# Optional: 24-word TON mnemonic
+# mnemonic = ""
+
+[policy]
+# "manual" | "auto-approve" | "auto-reject"
+connect = "manual"
+tx = "manual"
+sign_data = "manual"
+reject_code = 300
+reject_message = "User declined the request"
+
+[chaos]
+latency_ms = 0
+corrupt_ton_proof = false
+drop_sse_probability = 0.0
+
+[bridge]
+default_ttl_secs = 300
+max_ttl_secs = 86400
+heartbeat_secs = 15
+
+[emulation]
+# Optional: "toncenter" | "tonapi"
+# provider = "toncenter"
+# api_key = ""

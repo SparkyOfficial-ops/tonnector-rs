@@ -7,6 +7,7 @@
 pub mod encoding;
 pub mod error;
 pub mod keys;
+pub mod mnemonic;
 pub mod session;
 
 pub use encoding::{
@@ -14,4 +15,5 @@ pub use encoding::{
 };
 pub use error::{CryptoError, Result};
 pub use keys::{verify_ed25519, WalletKeypair};
+pub use mnemonic::{keypair_from_mnemonic, mnemonic_to_seed};
 pub use session::{SessionCrypto, NONCE_LEN};

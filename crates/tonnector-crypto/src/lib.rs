@@ -6,8 +6,10 @@
 
 pub mod encoding;
 pub mod error;
+pub mod session;
 
 pub use encoding::{
     from_base64_flexible, from_hex, from_hex_32, sha256, to_base64, to_base64_url_nopad, to_hex,
 };
 pub use error::{CryptoError, Result};
+pub use session::{SessionCrypto, NONCE_LEN};

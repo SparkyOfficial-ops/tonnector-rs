@@ -1,0 +1,13 @@
+//! Rust cryptography for TonConnect 2.0 and TON wallets:
+//! - X25519 + XSalsa20-Poly1305 (`crypto_box`) session encryption compatible with TweetNaCl
+//! - Deterministic Ed25519 key derivation and 24-word TON mnemonic derivation
+//! - `ton-proof-item-v2/` hashing, signing, and verification
+//! - TonConnect `signData` (`text`, `binary`, `cell`)
+
+pub mod encoding;
+pub mod error;
+
+pub use encoding::{
+    from_base64_flexible, from_hex, from_hex_32, sha256, to_base64, to_base64_url_nopad, to_hex,
+};
+pub use error::{CryptoError, Result};

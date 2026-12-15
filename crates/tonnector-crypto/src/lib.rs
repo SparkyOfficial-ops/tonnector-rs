@@ -9,6 +9,7 @@ pub mod error;
 pub mod keys;
 pub mod mnemonic;
 pub mod session;
+pub mod sign_data;
 pub mod ton_proof;
 
 pub use encoding::{
@@ -18,6 +19,10 @@ pub use error::{CryptoError, Result};
 pub use keys::{verify_ed25519, WalletKeypair};
 pub use mnemonic::{keypair_from_mnemonic, mnemonic_to_seed};
 pub use session::{SessionCrypto, NONCE_LEN};
+pub use sign_data::{
+    compute_sign_data_hash, crc32_schema, sign_cell_hash, sign_data_bytes, verify_sign_data_bytes,
+    SignDataKind,
+};
 pub use ton_proof::{
     build_ton_proof_message, compute_ton_proof_hash, sign_ton_proof, sign_ton_proof_corrupted,
     verify_ton_proof, TonProof, TonProofDomain,

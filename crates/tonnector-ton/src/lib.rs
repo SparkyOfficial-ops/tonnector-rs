@@ -5,7 +5,9 @@
 //! - Transaction payload decoder (Text Comment, TEP-74 Jetton Transfer/Burn, TEP-62 NFT Transfer, STON.fi/DeDust swaps)
 
 pub mod address;
+pub mod cell;
 pub mod error;
 
 pub use address::{crc16_ccitt, format_nano_to_ton, AddressFormats, TonAddress};
+pub use cell::{Cell, CellBuilder, CellSlice, CellTreeNode, MAX_CELL_BITS, MAX_CELL_REFS};
 pub use error::{Result, TonError};

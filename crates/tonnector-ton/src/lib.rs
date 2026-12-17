@@ -11,6 +11,7 @@ pub mod cell;
 pub mod error;
 pub mod tlb;
 pub mod wallet_v4r2;
+pub mod wallet_v5r1;
 
 pub use address::{crc16_ccitt, format_nano_to_ton, AddressFormats, TonAddress};
 pub use boc::{
@@ -27,4 +28,8 @@ pub use tlb::{
 pub use wallet_v4r2::{
     sign_v4r2_transfer, wallet_v4r2_address, wallet_v4r2_code, wallet_v4r2_id,
     wallet_v4r2_state_init, OutgoingTransfer, DEFAULT_V4R2_WALLET_ID, WALLET_V4R2_CODE_BOC_BASE64,
+};
+pub use wallet_v5r1::{
+    sign_v5r1_transfer, wallet_v5r1_address, wallet_v5r1_code, wallet_v5r1_id,
+    wallet_v5r1_state_init, WALLET_V5R1_CODE_BOC_HEX,
 };

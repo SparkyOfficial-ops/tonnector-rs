@@ -8,6 +8,7 @@
 pub mod address;
 pub mod boc;
 pub mod cell;
+pub mod decoder;
 pub mod error;
 pub mod tlb;
 pub mod wallet_v4r2;
@@ -19,6 +20,10 @@ pub use boc::{
     cells_to_boc,
 };
 pub use cell::{Cell, CellBuilder, CellSlice, CellTreeNode, MAX_CELL_BITS, MAX_CELL_REFS};
+pub use decoder::{
+    build_text_comment_cell, decode_payload_boc, decode_payload_cell, DecodedPayload,
+    OP_TEXT_COMMENT,
+};
 pub use error::{Result, TonError};
 pub use tlb::{
     build_external_in_message, build_internal_message, build_sign_data_cell, build_snake_cell,

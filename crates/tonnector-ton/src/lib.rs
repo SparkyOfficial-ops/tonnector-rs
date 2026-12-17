@@ -10,6 +10,7 @@ pub mod boc;
 pub mod cell;
 pub mod error;
 pub mod tlb;
+pub mod wallet_v4r2;
 
 pub use address::{crc16_ccitt, format_nano_to_ton, AddressFormats, TonAddress};
 pub use boc::{
@@ -22,4 +23,8 @@ pub use tlb::{
     build_external_in_message, build_internal_message, build_sign_data_cell, build_snake_cell,
     build_state_init, encode_dns_wire, load_coins, load_msg_address, store_addr_none,
     store_addr_std, store_coins, store_maybe_addr,
+};
+pub use wallet_v4r2::{
+    sign_v4r2_transfer, wallet_v4r2_address, wallet_v4r2_code, wallet_v4r2_id,
+    wallet_v4r2_state_init, OutgoingTransfer, DEFAULT_V4R2_WALLET_ID, WALLET_V4R2_CODE_BOC_BASE64,
 };

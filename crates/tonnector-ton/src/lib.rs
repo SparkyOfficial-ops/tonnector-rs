@@ -21,8 +21,10 @@ pub use boc::{
 };
 pub use cell::{Cell, CellBuilder, CellSlice, CellTreeNode, MAX_CELL_BITS, MAX_CELL_REFS};
 pub use decoder::{
-    build_jetton_transfer_cell, build_text_comment_cell, decode_payload_boc, decode_payload_cell,
-    DecodedPayload, OP_JETTON_BURN, OP_JETTON_TRANSFER, OP_TEXT_COMMENT,
+    build_jetton_transfer_cell, build_nft_transfer_cell, build_text_comment_cell,
+    decode_payload_boc, decode_payload_cell, DecodedPayload, OP_DEDUST_SWAP_JETTON,
+    OP_DEDUST_SWAP_NATIVE, OP_JETTON_BURN, OP_JETTON_TRANSFER, OP_NFT_TRANSFER, OP_STONFI_SWAP_V1,
+    OP_STONFI_SWAP_V2, OP_TEXT_COMMENT,
 };
 pub use error::{Result, TonError};
 pub use tlb::{

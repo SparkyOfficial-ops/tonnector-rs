@@ -1,9 +1,17 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{cell_from_boc_base64, build_snake_cell, Cell, CellBuilder, CellTreeNode, Result};
+use crate::{
+    build_snake_cell, cell_from_boc_base64, load_coins, load_msg_address, store_addr_std,
+    store_coins, store_maybe_addr, AddressFormats, Cell, CellBuilder, CellSlice, CellTreeNode,
+    Result, TonAddress,
+};
 
 /// Well-known TON internal message opcodes.
 pub const OP_TEXT_COMMENT: u32 = 0x0000_0000;
+/// TEP-74 Jetton Transfer opcode (`transfer#0f8a7ea5`).
+pub const OP_JETTON_TRANSFER: u32 = 0x0f8a_7ea5;
+/// TEP-74 Jetton Burn opcode (`burn#595f07bc`).
+pub const OP_JETTON_BURN: u32 = 0x595f_07bc;
 
 /// Readable representation of a decoded TON message payload.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -13,6 +21,23 @@ pub enum DecodedPayload {
     #[serde(rename_all = "camelCase")]
     TextComment {
         text: String,
+    },
+    #[serde(rename_all = "camelCase")]
+    JettonTransfer {
+        query_id: u64,
+        amount: String,
+        destination: Option<AddressFormats>,
+        response_destination: Option<AddressFormats>,
+        has_custom_payload: bool,
+        forward_ton_amount: String,
+        forward_payload: Option<Box<DecodedPayload>>,
+    },
+    #[serde(rename_all = "camelCase")]
+    JettonBurn {
+        query_id: u64,
+        amount: String,
+        response_destination: Option<AddressFormats>,
+        has_custom_payload: bool,
     },
     #[serde(rename_all = "camelCase")]
     Unknown {
@@ -41,7 +66,11 @@ pub fn decode_payload_boc(payload_b64: Option<&str>, testnet: bool) -> DecodedPa
 }
 
 /// Decode a parsed TVM [`Cell`] payload into a readable [`DecodedPayload`].
-pub fn decode_payload_cell(cell: &Cell, _testnet: bool) -> DecodedPayload {
+pub fn decode_payload_cell(cell: &Cell, testnet: bool) -> DecodedPayload {
+    decode_payload_cell_depth(cell, testnet, 0)
+}
+
+fn decode_payload_cell_depth(cell: &Cell, testnet: bool, depth: usize) -> DecodedPayload {
     if cell.bit_len() == 0 && cell.refs().is_empty() {
         return DecodedPayload::Empty;
     }
@@ -68,12 +97,25 @@ pub fn decode_payload_cell(cell: &Cell, _testnet: bool) -> DecodedPayload {
         }
     };
 
-    if opcode == OP_TEXT_COMMENT {
-        if let Ok(bytes) = slice.load_snake_bytes() {
-            if let Ok(text) = String::from_utf8(bytes) {
-                return DecodedPayload::TextComment { text };
+    match opcode {
+        OP_TEXT_COMMENT => {
+            if let Ok(bytes) = slice.load_snake_bytes() {
+                if let Ok(text) = String::from_utf8(bytes) {
+                    return DecodedPayload::TextComment { text };
+                }
             }
         }
+        OP_JETTON_TRANSFER => {
+            if let Ok(decoded) = decode_jetton_transfer(&mut slice, testnet, depth) {
+                return decoded;
+            }
+        }
+        OP_JETTON_BURN => {
+            if let Ok(decoded) = decode_jetton_burn(&mut slice, testnet) {
+                return decoded;
+            }
+        }
+        _ => {}
     }
 
     DecodedPayload::Unknown {
@@ -82,6 +124,86 @@ pub fn decode_payload_cell(cell: &Cell, _testnet: bool) -> DecodedPayload {
         refs_count: cell.refs().len(),
         tree: cell.to_tree_node(4),
     }
+}
+
+fn decode_jetton_transfer(
+    slice: &mut CellSlice<'_>,
+    testnet: bool,
+    depth: usize,
+) -> Result<DecodedPayload> {
+    let query_id = slice.load_u64()?;
+    let amount = load_coins(slice)?;
+    let destination = load_msg_address(slice)?.map(|a| a.formats(testnet));
+    let response_destination = load_msg_address(slice)?.map(|a| a.formats(testnet));
+    let has_custom_payload = slice.load_bit()?;
+    if has_custom_payload && slice.remaining_refs() > 0 {
+        let _ = slice.load_ref()?;
+    }
+    let forward_ton_amount = load_coins(slice)?;
+    let forward_payload = if slice.remaining_bits() > 0 && depth < 4 {
+        let is_ref = slice.load_bit()?;
+        if is_ref {
+            if slice.remaining_refs() > 0 {
+                let fwd_cell = slice.load_ref()?;
+                Some(Box::new(decode_payload_cell_depth(
+                    fwd_cell,
+                    testnet,
+                    depth + 1,
+                )))
+            } else {
+                None
+            }
+        } else if slice.remaining_bits() > 0 {
+            let inline = slice_remainder_to_cell(slice)?;
+            Some(Box::new(decode_payload_cell_depth(
+                &inline,
+                testnet,
+                depth + 1,
+            )))
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    Ok(DecodedPayload::JettonTransfer {
+        query_id,
+        amount: amount.to_string(),
+        destination,
+        response_destination,
+        has_custom_payload,
+        forward_ton_amount: forward_ton_amount.to_string(),
+        forward_payload,
+    })
+}
+
+fn decode_jetton_burn(slice: &mut CellSlice<'_>, testnet: bool) -> Result<DecodedPayload> {
+    let query_id = slice.load_u64()?;
+    let amount = load_coins(slice)?;
+    let response_destination = load_msg_address(slice)?.map(|a| a.formats(testnet));
+    let has_custom_payload = if slice.remaining_bits() > 0 {
+        slice.load_bit()?
+    } else {
+        false
+    };
+    Ok(DecodedPayload::JettonBurn {
+        query_id,
+        amount: amount.to_string(),
+        response_destination,
+        has_custom_payload,
+    })
+}
+
+pub(crate) fn slice_remainder_to_cell(slice: &mut CellSlice<'_>) -> Result<Cell> {
+    let mut b = CellBuilder::new();
+    while slice.remaining_bits() > 0 {
+        b.store_bit(slice.load_bit()?)?;
+    }
+    while slice.remaining_refs() > 0 {
+        b.store_arc_ref(slice.load_ref()?.clone())?;
+    }
+    Ok(b.build())
 }
 
 /// Build a standard `0x00000000` UTF-8 text comment payload [`Cell`].
@@ -94,6 +216,35 @@ pub fn build_text_comment_cell(comment: &str) -> Result<Cell> {
     if inline < bytes.len() {
         let rest = build_snake_cell(&bytes[inline..])?;
         b.store_ref(rest)?;
+    }
+    Ok(b.build())
+}
+
+/// Build a TEP-74 Jetton Transfer (`0x0f8a7ea5`) payload [`Cell`].
+pub fn build_jetton_transfer_cell(
+    query_id: u64,
+    amount: u128,
+    destination: &TonAddress,
+    response_destination: Option<&TonAddress>,
+    forward_ton_amount: u128,
+    forward_payload: Option<Cell>,
+) -> Result<Cell> {
+    let mut b = CellBuilder::new();
+    b.store_uint(OP_JETTON_TRANSFER as u128, 32)?;
+    b.store_uint(query_id as u128, 64)?;
+    store_coins(&mut b, amount)?;
+    store_addr_std(&mut b, destination)?;
+    store_maybe_addr(&mut b, response_destination)?;
+    b.store_bit(false)?; // custom_payload = nothing
+    store_coins(&mut b, forward_ton_amount)?;
+    match forward_payload {
+        Some(fwd) => {
+            b.store_bit(true)?; // Either = Right (^Cell)
+            b.store_ref(fwd)?;
+        }
+        None => {
+            b.store_bit(false)?;
+        }
     }
     Ok(b.build())
 }

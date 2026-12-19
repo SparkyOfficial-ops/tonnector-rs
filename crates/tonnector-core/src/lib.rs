@@ -1,6 +1,7 @@
 //! Core domain models, TonConnect 2.0 session & request state machine,
 //! automation policies, and Chaos Mode primitives for `tonnector-rs`.
 
+pub mod chaos;
 pub mod error;
 pub mod network;
 pub mod policy;
@@ -9,6 +10,7 @@ pub mod session;
 pub mod uri;
 pub mod wallet;
 
+pub use chaos::{ChaosConfig, ChaosUpdate};
 pub use error::{CoreError, Result};
 pub use network::Network;
 pub use policy::{

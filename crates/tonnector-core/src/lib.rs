@@ -3,6 +3,7 @@
 
 pub mod error;
 pub mod network;
+pub mod policy;
 pub mod protocol;
 pub mod session;
 pub mod uri;
@@ -10,6 +11,10 @@ pub mod wallet;
 
 pub use error::{CoreError, Result};
 pub use network::Network;
+pub use policy::{
+    PolicyConfig, PolicyDecision, PolicyMode, PolicyTarget, PolicyUpdate, ScriptedAction,
+    ScriptedRule,
+};
 pub use protocol::{
     error_codes, AppRequest, ConnectEventPayload, ConnectItemReply, ConnectItemRequest,
     ConnectRequest, DeviceInfo, RpcErrorPayload, SendTransactionMessage, SendTransactionParams,

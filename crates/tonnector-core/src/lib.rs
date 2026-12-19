@@ -3,10 +3,16 @@
 
 pub mod error;
 pub mod network;
+pub mod protocol;
 pub mod session;
 pub mod wallet;
 
 pub use error::{CoreError, Result};
 pub use network::Network;
+pub use protocol::{
+    error_codes, AppRequest, ConnectEventPayload, ConnectItemReply, ConnectItemRequest,
+    ConnectRequest, DeviceInfo, RpcErrorPayload, SendTransactionMessage, SendTransactionParams,
+    SignDataParams, WalletEvent, WalletRpcResponse,
+};
 pub use session::{DappManifest, SessionInfo};
 pub use wallet::{KeySource, WalletProfile, WalletVersion};

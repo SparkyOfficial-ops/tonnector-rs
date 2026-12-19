@@ -5,6 +5,7 @@ pub mod error;
 pub mod network;
 pub mod protocol;
 pub mod session;
+pub mod uri;
 pub mod wallet;
 
 pub use error::{CoreError, Result};
@@ -15,4 +16,5 @@ pub use protocol::{
     SignDataParams, WalletEvent, WalletRpcResponse,
 };
 pub use session::{DappManifest, SessionInfo};
+pub use uri::{parse_connect_uri, ParsedConnectUri};
 pub use wallet::{KeySource, WalletProfile, WalletVersion};

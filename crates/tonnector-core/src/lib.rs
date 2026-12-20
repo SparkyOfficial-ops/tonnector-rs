@@ -2,6 +2,7 @@
 //! automation policies, and Chaos Mode primitives for `tonnector-rs`.
 
 pub mod chaos;
+pub mod engine;
 pub mod error;
 pub mod network;
 pub mod policy;
@@ -11,6 +12,11 @@ pub mod uri;
 pub mod wallet;
 
 pub use chaos::{ChaosConfig, ChaosUpdate};
+pub use engine::{
+    ConnectInspection, EngineConfig, EngineEvent, InspectedMessage, OutboundBridgeMessage,
+    RequestKind, RequestStatus, SignDataInspection, TransactionInspection, WalletEngine,
+    WalletRequest,
+};
 pub use error::{CoreError, Result};
 pub use network::Network;
 pub use policy::{

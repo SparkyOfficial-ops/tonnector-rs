@@ -8,6 +8,7 @@ pub mod network;
 pub mod policy;
 pub mod protocol;
 pub mod session;
+pub mod storage;
 pub mod uri;
 pub mod wallet;
 
@@ -29,5 +30,6 @@ pub use protocol::{
     SignDataParams, WalletEvent, WalletRpcResponse,
 };
 pub use session::{DappManifest, SessionInfo};
+pub use storage::{PersistedSession, PersistedState};
 pub use uri::{parse_connect_uri, ParsedConnectUri};
 pub use wallet::{KeySource, WalletProfile, WalletVersion};

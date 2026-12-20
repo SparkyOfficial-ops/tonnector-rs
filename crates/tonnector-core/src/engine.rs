@@ -148,6 +148,7 @@ pub(crate) struct InternalWallet {
     pub id: String,
     pub label: String,
     pub keypair: WalletKeypair,
+    #[allow(dead_code)]
     pub key_source: KeySource,
     pub version: WalletVersion,
     pub network: Network,
@@ -235,6 +236,7 @@ pub struct EngineConfig {
     pub network: Network,
     pub version: WalletVersion,
     pub workchain: i32,
+    #[allow(dead_code)]
     pub key_source: KeySource,
     pub policy: PolicyConfig,
     pub chaos: ChaosConfig,
@@ -974,9 +976,11 @@ impl WalletEngine {
             req.resolved_at = Some(Utc::now());
             let updated_req = req.clone();
 
+            let dapp_id = updated_req.dapp_client_id.clone();
+
             let session_info = SessionInfo {
                 wallet_client_id: crypto.session_id(),
-                dapp_client_id: req.dapp_client_id.clone(),
+                dapp_client_id: dapp_id.clone(),
                 wallet_id: profile.id.clone(),
                 wallet_address_raw: profile.address_raw.clone(),
                 wallet_address_friendly: profile.address_non_bounceable.clone(),
@@ -992,9 +996,9 @@ impl WalletEngine {
 
             guard
                 .wallet_to_dapp
-                .insert(crypto.session_id(), req.dapp_client_id.clone());
+                .insert(crypto.session_id(), dapp_id.clone());
             guard.sessions.insert(
-                req.dapp_client_id.clone(),
+                dapp_id,
                 InternalSession {
                     info: session_info.clone(),
                     crypto,

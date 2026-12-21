@@ -4,6 +4,7 @@ members = [
     "crates/tonnector-core",
     "crates/tonnector-crypto",
     "crates/tonnector-ton",
+    "crates/tonnector-bridge",
 ]
 
 [workspace.package]

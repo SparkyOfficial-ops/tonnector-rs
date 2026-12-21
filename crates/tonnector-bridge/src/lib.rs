@@ -1,0 +1,10 @@
+//! Local TonConnect 2.0 HTTP Bridge:
+//! - `GET /bridge/events?client_id=<id1,id2>&last_event_id=<id>` (SSE stream with heartbeat & replay)
+//! - `POST /bridge/message?client_id=<sender>&to=<recipient>&ttl=<sec>&topic=<topic>`
+//! - In-memory TTL buffer with background sweeping and Chaos Mode fault injection.
+
+pub mod error;
+pub mod store;
+
+pub use error::{BridgeError, Result};
+pub use store::{BridgeConfig, BridgeFrameLog, MessageStore, StoredBridgeMessage};

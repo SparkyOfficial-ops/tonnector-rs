@@ -1,0 +1,24 @@
+[package]
+name = "tonnector-bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Local TonConnect 2.0 HTTP Bridge (SSE /events, POST /message, TTL buffer, heartbeat, Chaos Mode)"
+
+[dependencies]
+axum = { workspace = true }
+tokio = { workspace = true }
+tokio-stream = { workspace = true }
+futures-util = { workspace = true }
+dashmap = { workspace = true }
+parking_lot = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+tracing = { workspace = true }
+thiserror = { workspace = true }
+rand = { workspace = true }
+
+[dev-dependencies]
+tower = { workspace = true }
+http-body-util = "0.1"

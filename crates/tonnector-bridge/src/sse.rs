@@ -124,6 +124,15 @@ fn build_sse_stream(
                     if chaos.latency_ms > 0 {
                         tokio::time::sleep(Duration::from_millis(chaos.latency_ms)).await;
                     }
+                    if chaos.drop_sse_probability > 0.0
+                        && rand::random::<f64>() < chaos.drop_sse_probability
+                    {
+                        tracing::warn!(
+                            probability = chaos.drop_sse_probability,
+                            "Chaos Mode: probabilistically dropping SSE stream"
+                        );
+                        break;
+                    }
                     if tx.send(Ok(to_sse_event(&msg))).await.is_err() {
                         break;
                     }

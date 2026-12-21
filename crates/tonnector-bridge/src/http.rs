@@ -76,6 +76,11 @@ pub async fn handle_bridge_message(
         }
     };
 
+    let chaos = state.hub.chaos();
+    if chaos.latency_ms > 0 {
+        tokio::time::sleep(std::time::Duration::from_millis(chaos.latency_ms)).await;
+    }
+
     match state.hub.publish(from, to, body, query.ttl, query.topic) {
         Ok(stored) => {
             tracing::debug!(

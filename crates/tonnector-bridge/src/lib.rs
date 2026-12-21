@@ -5,8 +5,10 @@
 
 pub mod error;
 pub mod hub;
+pub mod sse;
 pub mod store;
 
 pub use error::{BridgeError, Result};
 pub use hub::{BridgeChaos, BridgeHub, BridgeSubscription};
+pub use sse::{handle_bridge_events, EventsQuery};
 pub use store::{BridgeConfig, BridgeFrameLog, MessageStore, StoredBridgeMessage};

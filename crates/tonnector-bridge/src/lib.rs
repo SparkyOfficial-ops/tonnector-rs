@@ -4,7 +4,9 @@
 //! - In-memory TTL buffer with background sweeping and Chaos Mode fault injection.
 
 pub mod error;
+pub mod hub;
 pub mod store;
 
 pub use error::{BridgeError, Result};
+pub use hub::{BridgeChaos, BridgeHub, BridgeSubscription};
 pub use store::{BridgeConfig, BridgeFrameLog, MessageStore, StoredBridgeMessage};

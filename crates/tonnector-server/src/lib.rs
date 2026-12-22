@@ -1,0 +1,37 @@
+//! Axum HTTP/SSE/WebSocket server for `tonnector-rs`.
+
+pub mod icons;
+pub mod state;
+
+use axum::http::header::{HeaderName, HeaderValue};
+use axum::http::Method;
+use axum::routing::get;
+use axum::Router;
+use tower_http::cors::{Any, CorsLayer};
+use tower_http::set_header::SetResponseHeaderLayer;
+
+pub use state::{AppState, EmulationProvider, ServerConfig};
+
+/// Build a permissive CORS layer compatible with `localhost:*`, Telegram WebViews, and Private Network Access.
+pub fn cors_layer() -> CorsLayer {
+    CorsLayer::new()
+        .allow_origin(Any)
+        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE, Method::OPTIONS])
+        .allow_headers(Any)
+}
+
+/// Build the Axum [`Router`] with CORS, Private Network header, icons, and nested `/bridge`.
+pub fn build_base_router(state: AppState) -> Router {
+    let pna_header = SetResponseHeaderLayer::overriding(
+        HeaderName::from_static("access-control-allow-private-network"),
+        HeaderValue::from_static("true"),
+    );
+
+    Router::new()
+        .route("/icon.svg", get(icons::serve_icon_svg))
+        .route("/icon.png", get(icons::serve_icon_png))
+        .nest("/bridge", tonnector_bridge::bridge_router(state.bridge.clone(), None))
+        .with_state(state)
+        .layer(pna_header)
+        .layer(cors_layer())
+}

@@ -1,0 +1,30 @@
+[package]
+name = "tonnector-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Axum HTTP/SSE/WS server combining TonConnect 2.0 Bridge, /tc handler, Control API, dry-run emulation, and embedded Web UI"
+
+[dependencies]
+tonnector-core = { workspace = true }
+tonnector-bridge = { workspace = true }
+tonnector-crypto = { workspace = true }
+tonnector-ton = { workspace = true }
+axum = { workspace = true }
+tower-http = { workspace = true }
+tokio = { workspace = true }
+tokio-stream = { workspace = true }
+futures-util = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+url = { workspace = true }
+chrono = { workspace = true }
+tracing = { workspace = true }
+thiserror = { workspace = true }
+rust-embed = { workspace = true }
+mime_guess = { workspace = true }
+
+[dev-dependencies]
+tower = { workspace = true }
+http-body-util = "0.1"

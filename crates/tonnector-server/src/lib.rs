@@ -1,5 +1,6 @@
 //! Axum HTTP/SSE/WebSocket server for `tonnector-rs`.
 
+pub mod api;
 pub mod dispatcher;
 pub mod icons;
 pub mod state;
@@ -42,6 +43,7 @@ pub fn build_base_router(state: AppState) -> Router {
             "/bridge",
             tonnector_bridge::bridge_router(state.bridge.clone(), Some(bridge_hook)),
         )
+        .merge(api::core_api_router())
         .with_state(state)
         .layer(pna_header)
         .layer(cors_layer())

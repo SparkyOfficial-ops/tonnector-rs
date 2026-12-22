@@ -2,6 +2,7 @@
 
 pub mod icons;
 pub mod state;
+pub mod tonconnect;
 
 use axum::http::header::{HeaderName, HeaderValue};
 use axum::http::Method;
@@ -30,6 +31,10 @@ pub fn build_base_router(state: AppState) -> Router {
     Router::new()
         .route("/icon.svg", get(icons::serve_icon_svg))
         .route("/icon.png", get(icons::serve_icon_png))
+        .route("/wallets-list.json", get(tonconnect::handle_wallets_list))
+        .route("/wallets-v2.json", get(tonconnect::handle_wallets_list))
+        .route("/tc", get(tonconnect::handle_universal_link))
+        .route("/ton-connect", get(tonconnect::handle_universal_link))
         .nest("/bridge", tonnector_bridge::bridge_router(state.bridge.clone(), None))
         .with_state(state)
         .layer(pna_header)

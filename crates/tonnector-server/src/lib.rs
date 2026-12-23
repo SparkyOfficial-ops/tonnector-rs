@@ -34,6 +34,7 @@ pub fn build_base_router(state: AppState) -> Router {
     );
 
     let bridge_hook = dispatcher::create_bridge_dispatcher(state.clone());
+    let bridge = tonnector_bridge::bridge_router(state.bridge.clone(), Some(bridge_hook));
 
     Router::new()
         .route("/icon.svg", get(icons::serve_icon_svg))
@@ -44,13 +45,10 @@ pub fn build_base_router(state: AppState) -> Router {
         .route("/ton-connect", get(tonconnect::handle_universal_link))
         .route("/api/v1/ws", get(ws::handle_ws))
         .route("/api/v1/emulate", post(emulate::handle_emulate))
-        .nest(
-            "/bridge",
-            tonnector_bridge::bridge_router(state.bridge.clone(), Some(bridge_hook)),
-        )
         .merge(api::core_api_router())
         .merge(api_control::control_api_router())
         .with_state(state)
+        .nest("/bridge", bridge)
         .layer(pna_header)
         .layer(cors_layer())
 }

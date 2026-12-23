@@ -3,6 +3,7 @@
 pub mod api;
 pub mod api_control;
 pub mod dispatcher;
+pub mod emulate;
 pub mod icons;
 pub mod state;
 pub mod tonconnect;
@@ -10,7 +11,7 @@ pub mod ws;
 
 use axum::http::header::{HeaderName, HeaderValue};
 use axum::http::Method;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::Router;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::set_header::SetResponseHeaderLayer;
@@ -42,6 +43,7 @@ pub fn build_base_router(state: AppState) -> Router {
         .route("/tc", get(tonconnect::handle_universal_link))
         .route("/ton-connect", get(tonconnect::handle_universal_link))
         .route("/api/v1/ws", get(ws::handle_ws))
+        .route("/api/v1/emulate", post(emulate::handle_emulate))
         .nest(
             "/bridge",
             tonnector_bridge::bridge_router(state.bridge.clone(), Some(bridge_hook)),

@@ -6,6 +6,7 @@ pub mod dispatcher;
 pub mod icons;
 pub mod state;
 pub mod tonconnect;
+pub mod ws;
 
 use axum::http::header::{HeaderName, HeaderValue};
 use axum::http::Method;
@@ -40,6 +41,7 @@ pub fn build_base_router(state: AppState) -> Router {
         .route("/wallets-v2.json", get(tonconnect::handle_wallets_list))
         .route("/tc", get(tonconnect::handle_universal_link))
         .route("/ton-connect", get(tonconnect::handle_universal_link))
+        .route("/api/v1/ws", get(ws::handle_ws))
         .nest(
             "/bridge",
             tonnector_bridge::bridge_router(state.bridge.clone(), Some(bridge_hook)),

@@ -7,6 +7,7 @@ pub mod emulate;
 pub mod icons;
 pub mod state;
 pub mod tonconnect;
+pub mod web_ui;
 pub mod ws;
 
 use axum::http::header::{HeaderName, HeaderValue};
@@ -26,8 +27,9 @@ pub fn cors_layer() -> CorsLayer {
         .allow_headers(Any)
 }
 
-/// Build the Axum [`Router`] with CORS, Private Network header, icons, and nested `/bridge`.
-pub fn build_base_router(state: AppState) -> Router {
+/// Build the complete Axum [`Router`] with CORS, Private Network Access, Bridge,
+/// `/wallets-list.json`, `/tc`, Control REST/WS API, Dry-Run Emulation, and embedded Web UI.
+pub fn build_router(state: AppState) -> Router {
     let pna_header = SetResponseHeaderLayer::overriding(
         HeaderName::from_static("access-control-allow-private-network"),
         HeaderValue::from_static("true"),
@@ -49,6 +51,12 @@ pub fn build_base_router(state: AppState) -> Router {
         .merge(api_control::control_api_router())
         .with_state(state)
         .nest("/bridge", bridge)
+        .fallback(web_ui::serve_web_asset)
         .layer(pna_header)
         .layer(cors_layer())
+}
+
+/// Alias retained for backward compatibility with earlier router tests.
+pub fn build_base_router(state: AppState) -> Router {
+    build_router(state)
 }

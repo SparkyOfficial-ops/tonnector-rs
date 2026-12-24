@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>tonnector-rs · Local TonConnect 2.0 Dev Wallet & Bridge</title>
+  <link rel="icon" href="/icon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/icon.svg" alt="tonnector" class="logo" />
+      <div>
+        <div class="brand-title">tonnector-rs <span class="version-pill" id="app-version">v0.1.0</span></div>
+        <div class="brand-sub">Local TonConnect 2.0 Bridge · Mock Wallet · E2E Control Plane</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="wallet-controls">
+        <select id="wallet-select" title="Active Wallet Profile"></select>
+        <select id="version-select" title="Wallet Contract Version">
+          <option value="v4r2">Wallet v4r2</option>
+          <option value="v5r1">Wallet W5 (v5r1)</option>
+        </select>
+        <select id="network-select" title="TON Network">
+          <option value="testnet">Testnet (-3)</option>
+          <option value="mainnet">Mainnet (-239)</option>
+        </select>
+      </div>
+      <div class="ws-pill" id="ws-status">
+        <span class="dot"></span>
+        <span>Connecting…</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="wallet-strip">
+    <div class="addr-block">
+      <span class="label">Address (Non-Bounceable)</span>
+      <code id="addr-friendly" class="copyable" title="Click to copy">—</code>
+    </div>
+    <div class="addr-block">
+      <span class="label">Raw Address</span>
+      <code id="addr-raw" class="copyable" title="Click to copy">—</code>
+    </div>
+    <div class="addr-block">
+      <span class="label">Bridge URL</span>
+      <code id="bridge-url" class="copyable" title="Click to copy">—</code>
+    </div>
+    <div class="addr-block small">
+      <span class="label">Seqno</span>
+      <strong id="wallet-seqno">0</strong>
+    </div>
+  </section>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Connect via URI</h2>
+          <span class="hint">tc:// or universal link</span>
+        </div>
+        <form id="manual-connect-form" class="stack">
+          <textarea id="connect-uri-input" rows="2" placeholder="Paste tc://?v=2&id=...&r=... or Tonkeeper link"></textarea>
+          <button type="submit" class="btn primary">Open Connect Request</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Automation Policy</h2>
+          <span class="badge subtle" id="scripted-count">0 scripted</span>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            <span>Connect</span>
+            <select id="policy-connect">
+              <option value="manual">manual</option>
+              <option value="auto-approve">auto-approve</option>
+              <option value="auto-reject">auto-reject</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Transactions</span>
+            <select id="policy-tx">
+              <option value="manual">manual</option>
+              <option value="auto-approve">auto-approve</option>
+              <option value="auto-reject">auto-reject</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Sign Data</span>
+            <select id="policy-sign">
+              <option value="manual">manual</option>
+              <option value="auto-approve">auto-approve</option>
+              <option value="auto-reject">auto-reject</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Reject Code</span>
+            <input id="policy-reject-code" type="number" value="300" />
+          </label>
+        </div>
+        <button id="save-policy-btn" class="btn secondary full">Apply Policy</button>
+      </section>
+
+      <section class="panel chaos-panel">
+        <div class="panel-head">
+          <h2>Chaos Mode</h2>
+          <span class="badge warn" id="chaos-badge">OFF</span>
+        </div>
+        <div class="stack">
+          <label class="field">
+            <span>Bridge Latency (ms)</span>
+            <input id="chaos-latency" type="number" min="0" step="100" value="0" />
+          </label>
+          <label class="checkbox">
+            <input id="chaos-corrupt-proof" type="checkbox" />
+            <span>Corrupt <code>ton_proof</code> Ed25519 signature</span>
+          </label>
+          <div class="row">
+            <button id="save-chaos-btn" class="btn secondary">Update Chaos</button>
+            <button id="drop-sse-btn" class="btn danger">Drop All SSE</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Sessions</h2>
+          <span class="badge" id="sessions-count">0</span>
+        </div>
+        <div id="sessions-list" class="list empty-state">No dApp sessions yet.</div>
+      </section>
+    </aside>
+
+    <section class="workspace">
+      <div class="tabs">
+        <button class="tab active" data-tab="requests">
+          Requests &amp; Tx Inspector <span class="badge" id="pending-count">0</span>
+        </button>
+        <button class="tab" data-tab="frames">
+          Raw SSE Bridge Frames <span class="badge subtle" id="frames-count">0</span>
+        </button>
+      </div>
+
+      <div id="tab-requests" class="tab-content active">
+        <div id="requests-list" class="requests-list empty-state">
+          Waiting for TonConnect requests… Connect a dApp via <code>/wallets-list.json</code> or paste a <code>tc://</code> link.
+        </div>
+      </div>
+
+      <div id="tab-frames" class="tab-content">
+        <div id="frames-list" class="frames-list empty-state">No bridge frames captured yet.</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

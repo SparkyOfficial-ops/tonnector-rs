@@ -392,3 +392,145 @@
   window.__tonnectorEsc = esc;
   init();
 })();
+
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const state = window.__tonnectorState;
+  const api = window.__tonnectorApi;
+  const toast = window.__tonnectorToast;
+  const esc = window.__tonnectorEsc;
+
+  function renderPolicyAndChaos() {
+    if (state.policy) {
+      $('policy-connect').value = state.policy.connect;
+      $('policy-tx').value = state.policy.tx;
+      $('policy-sign').value = state.policy.signData;
+      $('policy-reject-code').value = state.policy.rejectCode;
+      const count = (state.policy.scripted || []).length;
+      $('scripted-count').textContent = `${count} scripted`;
+    }
+    if (state.chaos) {
+      $('chaos-latency').value = state.chaos.latencyMs;
+      $('chaos-corrupt-proof').checked = Boolean(state.chaos.corruptTonProof);
+      const active =
+        state.chaos.latencyMs > 0 ||
+        state.chaos.corruptTonProof ||
+        state.chaos.dropSseProbability > 0 ||
+        state.chaos.forceErrorCode != null;
+      const badge = $('chaos-badge');
+      badge.textContent = active ? 'ACTIVE' : 'OFF';
+      badge.className = active ? 'badge danger' : 'badge subtle';
+    }
+  }
+
+  function renderFrames() {
+    const list = $('frames-list');
+    $('frames-count').textContent = String(state.frames.length);
+    if (!state.frames.length) {
+      list.className = 'frames-list empty-state';
+      list.textContent = 'No bridge frames captured yet.';
+      return;
+    }
+    list.className = 'frames-list';
+    list.innerHTML = state.frames
+      .map(
+        (f) => `
+        <div class="frame-row">
+          <div>
+            <strong>#${esc(f.eventId)}</strong>
+            ${f.topic ? `<span class="badge subtle">${esc(f.topic)}</span>` : ''}
+            <span>${esc(f.from.slice(0, 10))}… → ${esc(f.to.slice(0, 10))}…</span>
+            <span style="color:var(--muted)">(${esc(f.bytesLen)}B, ttl ${esc(f.ttlSecs)}s)</span>
+          </div>
+          <span style="color:var(--muted)">${new Date(f.timestamp).toLocaleTimeString()}</span>
+        </div>`
+      )
+      .join('');
+  }
+
+  window.__tonnectorRenderExtras = () => {
+    renderPolicyAndChaos();
+    renderFrames();
+  };
+
+  // Tab switching
+  document.querySelectorAll('.tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach((c) => c.classList.remove('active'));
+      tab.classList.add('active');
+      const target = document.getElementById(`tab-${tab.dataset.tab}`);
+      if (target) target.classList.add('active');
+    });
+  });
+
+  // Copyable address/bridge pills
+  document.querySelectorAll('.copyable').forEach((el) => {
+    el.addEventListener('click', async () => {
+      const text = el.textContent.trim();
+      if (!text || text === '—') return;
+      try {
+        await navigator.clipboard.writeText(text);
+        toast('Copied to clipboard');
+      } catch (_) {}
+    });
+  });
+
+  // Manual tc:// or universal link connect
+  $('manual-connect-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const uri = $('connect-uri-input').value.trim();
+    if (!uri) return;
+    try {
+      await api('/api/v1/connect', { method: 'POST', body: JSON.stringify({ uri }) });
+      $('connect-uri-input').value = '';
+      toast('Connect request opened');
+    } catch (err) {
+      toast(`Invalid URI: ${err.message}`);
+    }
+  });
+
+  // Save Policy
+  $('save-policy-btn').addEventListener('click', async () => {
+    try {
+      await api('/api/v1/policy', {
+        method: 'POST',
+        body: JSON.stringify({
+          connect: $('policy-connect').value,
+          tx: $('policy-tx').value,
+          signData: $('policy-sign').value,
+          rejectCode: Number($('policy-reject-code').value || 300),
+        }),
+      });
+      toast('Policy updated');
+    } catch (err) {
+      toast(`Policy error: ${err.message}`);
+    }
+  });
+
+  // Save Chaos
+  $('save-chaos-btn').addEventListener('click', async () => {
+    try {
+      await api('/api/v1/chaos', {
+        method: 'POST',
+        body: JSON.stringify({
+          latencyMs: Number($('chaos-latency').value || 0),
+          corruptTonProof: $('chaos-corrupt-proof').checked,
+        }),
+      });
+      toast('Chaos settings updated');
+    } catch (err) {
+      toast(`Chaos error: ${err.message}`);
+    }
+  });
+
+  // Force drop all SSE
+  $('drop-sse-btn').addEventListener('click', async () => {
+    try {
+      const res = await api('/api/v1/chaos/drop-sse', { method: 'POST', body: '{}' });
+      toast(`Dropped ${res.droppedStreams} SSE stream(s)`);
+    } catch (err) {
+      toast(`Error: ${err.message}`);
+    }
+  });
+})();

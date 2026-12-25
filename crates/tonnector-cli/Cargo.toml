@@ -1,0 +1,28 @@
+[package]
+name = "tonnector-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Cross-platform local TonConnect 2.0 developer tool (Bridge + Mock Wallet + E2E Control API)"
+
+[[bin]]
+name = "tonnector"
+path = "src/main.rs"
+
+[features]
+default = ["tui"]
+tui = ["dep:tonnector-tui"]
+
+[dependencies]
+tonnector-core = { workspace = true }
+tonnector-bridge = { workspace = true }
+tonnector-server = { workspace = true }
+tonnector-tui = { workspace = true, optional = true }
+tokio = { workspace = true }
+axum = { workspace = true }
+clap = { workspace = true }
+serde = { workspace = true }
+toml = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+anyhow = { workspace = true }

@@ -6,6 +6,7 @@ members = [
     "crates/tonnector-ton",
     "crates/tonnector-bridge",
     "crates/tonnector-server",
+    "crates/tonnector-tui",
 ]
 
 [workspace.package]

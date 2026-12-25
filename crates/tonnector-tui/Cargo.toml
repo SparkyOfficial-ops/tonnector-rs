@@ -1,0 +1,16 @@
+[package]
+name = "tonnector-tui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Interactive ratatui terminal interface for tonnector-rs"
+
+[dependencies]
+tonnector-core = { workspace = true }
+tonnector-bridge = { workspace = true }
+tonnector-ton = { workspace = true }
+tokio = { workspace = true }
+ratatui = { workspace = true }
+crossterm = { workspace = true }
+anyhow = { workspace = true }
+chrono = { workspace = true }

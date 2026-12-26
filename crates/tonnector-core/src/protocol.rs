@@ -26,7 +26,9 @@ pub struct ConnectRequest {
 #[serde(tag = "name", rename_all = "snake_case")]
 pub enum ConnectItemRequest {
     TonAddr,
-    TonProof { payload: String },
+    TonProof {
+        payload: String,
+    },
     #[serde(other)]
     Unknown,
 }

@@ -42,7 +42,9 @@ pub fn cell_from_boc_base64(encoded: &str) -> Result<Cell> {
 /// Serialize one or more root cells into a deduplicated, topologically sorted TON BoC.
 pub fn cells_to_boc(roots: &[Arc<Cell>], has_crc32c: bool) -> Result<Vec<u8>> {
     if roots.is_empty() {
-        return Err(TonError::InvalidBoc("cannot serialize empty root list".into()));
+        return Err(TonError::InvalidBoc(
+            "cannot serialize empty root list".into(),
+        ));
     }
 
     // Topological post-order DFS, then reverse so parents always precede children.

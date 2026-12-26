@@ -91,7 +91,8 @@ fn wallet_v4r2_and_v5r1_sign_valid_external_messages() {
         send_mode: 3,
     };
 
-    let boc_v4 = sign_v4r2_transfer(&kp, 0, 0, 1_900_000_000, &[transfer.clone()]).unwrap();
+    let boc_v4 =
+        sign_v4r2_transfer(&kp, 0, 0, 1_900_000_000, std::slice::from_ref(&transfer)).unwrap();
     let parsed_v4 = cell_from_boc_base64(&boc_v4).unwrap();
     assert!(!parsed_v4.refs().is_empty());
 
@@ -194,7 +195,9 @@ fn payload_decoder_handles_comments_jettons_nfts_and_dex_swaps() {
 
     // 6. DeDust native swap
     let mut dedust = CellBuilder::new();
-    dedust.store_uint(OP_DEDUST_SWAP_NATIVE as u128, 32).unwrap();
+    dedust
+        .store_uint(OP_DEDUST_SWAP_NATIVE as u128, 32)
+        .unwrap();
     dedust.store_uint(555, 64).unwrap();
     store_coins(&mut dedust, 2_000_000_000).unwrap();
     store_addr_std(&mut dedust, &dest).unwrap();

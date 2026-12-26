@@ -6,7 +6,9 @@ use tonnector_bridge::{BridgeConfig, BridgeHub};
 use tonnector_core::{EngineConfig, WalletEngine, WalletEvent, WalletRpcResponse};
 use tonnector_crypto::{verify_ton_proof, SessionCrypto};
 use tonnector_server::{build_base_router, AppState, ServerConfig};
-use tonnector_ton::{build_jetton_transfer_cell, cell_from_boc_base64, cell_to_boc_base64, TonAddress};
+use tonnector_ton::{
+    build_jetton_transfer_cell, cell_from_boc_base64, cell_to_boc_base64, TonAddress,
+};
 
 #[tokio::test]
 async fn full_http_sse_and_control_api_e2e_flow() {
@@ -72,7 +74,10 @@ async fn full_http_sse_and_control_api_e2e_flow() {
     let encoded_r: String =
         url::form_urlencoded::byte_serialize(connect_req.to_string().as_bytes()).collect();
     let tc_resp = client
-        .get(format!("{base}/tc?v=2&id={}&r={encoded_r}", dapp.session_id()))
+        .get(format!(
+            "{base}/tc?v=2&id={}&r={encoded_r}",
+            dapp.session_id()
+        ))
         .send()
         .await
         .unwrap();
@@ -129,9 +134,10 @@ async fn full_http_sse_and_control_api_e2e_flow() {
     tokio::time::sleep(Duration::from_millis(50)).await;
 
     let dest = TonAddress::new(0, [0x77u8; 32]);
-    let jetton_boc =
-        cell_to_boc_base64(&build_jetton_transfer_cell(1, 10_000_000, &dest, None, 1, None).unwrap())
-            .unwrap();
+    let jetton_boc = cell_to_boc_base64(
+        &build_jetton_transfer_cell(1, 10_000_000, &dest, None, 1, None).unwrap(),
+    )
+    .unwrap();
     let tx_params = json!({
         "valid_until": chrono::Utc::now().timestamp() + 300,
         "messages": [{

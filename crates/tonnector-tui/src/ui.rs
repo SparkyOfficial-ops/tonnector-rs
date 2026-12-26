@@ -65,7 +65,11 @@ fn render_header(frame: &mut Frame, app: &TuiApp, area: Rect) {
             if chaos.is_active() { "ACTIVE" } else { "OFF" }
         )),
     ])
-    .block(Block::default().borders(Borders::ALL).title("Wallet & Bridge"));
+    .block(
+        Block::default()
+            .borders(Borders::ALL)
+            .title("Wallet & Bridge"),
+    );
     frame.render_widget(header, area);
 }
 
@@ -90,7 +94,11 @@ fn render_requests_view(frame: &mut Frame, app: &TuiApp, area: Rect) {
                     RequestStatus::Rejected => ("[REJECTED]", Color::Red),
                     RequestStatus::Failed => ("[FAILED]  ", Color::Red),
                 };
-                let prefix = if idx == app.selected_request { "▶ " } else { "  " };
+                let prefix = if idx == app.selected_request {
+                    "▶ "
+                } else {
+                    "  "
+                };
                 let style = if idx == app.selected_request {
                     Style::default()
                         .fg(color)
@@ -163,11 +171,19 @@ fn format_request_detail(req: &WalletRequest) -> Vec<Line<'static>> {
         for (i, m) in tx.messages.iter().enumerate() {
             lines.push(Line::from(Span::styled(
                 format!("--- Message #{} ({} TON) ---", i + 1, m.amount_ton),
-                Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
             )));
-            lines.push(Line::from(format!("  To:      {}", m.address_non_bounceable)));
+            lines.push(Line::from(format!(
+                "  To:      {}",
+                m.address_non_bounceable
+            )));
             lines.push(Line::from(format!("  Raw:     {}", m.address_raw)));
-            lines.push(Line::from(format!("  Decoded: {}", summarize_decoded(&m.decoded))));
+            lines.push(Line::from(format!(
+                "  Decoded: {}",
+                summarize_decoded(&m.decoded)
+            )));
         }
     }
 

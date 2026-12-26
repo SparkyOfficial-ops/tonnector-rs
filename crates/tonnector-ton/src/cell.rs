@@ -32,7 +32,12 @@ impl Cell {
     }
 
     /// Construct a cell from raw MSB-first bytes, exact bit length, child references, and exotic flag.
-    pub fn new(mut data: Vec<u8>, bit_len: usize, refs: Vec<Arc<Cell>>, exotic: bool) -> Result<Self> {
+    pub fn new(
+        mut data: Vec<u8>,
+        bit_len: usize,
+        refs: Vec<Arc<Cell>>,
+        exotic: bool,
+    ) -> Result<Self> {
         if bit_len > MAX_CELL_BITS {
             return Err(TonError::CellBitOverflow {
                 attempted: bit_len,
@@ -44,7 +49,7 @@ impl Cell {
         }
         let byte_len = bit_len.div_ceil(8);
         data.resize(byte_len, 0);
-        if bit_len % 8 != 0 {
+        if !bit_len.is_multiple_of(8) {
             let mask = 0xffu8 << (8 - (bit_len % 8));
             if let Some(last) = data.last_mut() {
                 *last &= mask;
@@ -241,7 +246,11 @@ impl CellBuilder {
             });
         }
         for i in (0..bits).rev() {
-            let bit = if i >= 128 { false } else { ((value >> i) & 1) != 0 };
+            let bit = if i >= 128 {
+                false
+            } else {
+                ((value >> i) & 1) != 0
+            };
             self.store_bit(bit)?;
         }
         Ok(self)
@@ -262,7 +271,7 @@ impl CellBuilder {
                 remaining: self.remaining_bits(),
             });
         }
-        if self.bit_len % 8 == 0 {
+        if self.bit_len.is_multiple_of(8) {
             self.data.extend_from_slice(bytes);
             self.bit_len += needed;
             return Ok(self);

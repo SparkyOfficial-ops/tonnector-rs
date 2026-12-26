@@ -83,7 +83,9 @@ pub fn parse_connect_uri(input: &str) -> Result<ParsedConnectUri> {
         .map_err(|e| CoreError::InvalidUri(format!("invalid `r` JSON payload: {e}")))?;
 
     if request.manifest_url.trim().is_empty() {
-        return Err(CoreError::InvalidUri("connect request has empty manifestUrl".into()));
+        return Err(CoreError::InvalidUri(
+            "connect request has empty manifestUrl".into(),
+        ));
     }
 
     Ok(ParsedConnectUri {

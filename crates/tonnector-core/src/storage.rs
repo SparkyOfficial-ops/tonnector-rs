@@ -6,7 +6,10 @@ use tokio::sync::broadcast::error::RecvError;
 use tonnector_crypto::{to_hex, SessionCrypto};
 
 use crate::engine::InternalSession;
-use crate::{CoreError, EngineEvent, RequestKind, RequestStatus, Result, SessionInfo, WalletEngine, WalletRequest};
+use crate::{
+    CoreError, EngineEvent, RequestKind, RequestStatus, Result, SessionInfo, WalletEngine,
+    WalletRequest,
+};
 
 /// Serializable snapshot of active TonConnect sessions and wallet seqnos (`--state-file`).
 #[derive(Debug, Clone, Serialize, Deserialize)]

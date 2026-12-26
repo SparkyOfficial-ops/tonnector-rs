@@ -54,10 +54,7 @@ pub async fn list_requests(State(state): State<AppState>) -> Response {
 }
 
 /// `GET /api/v1/requests/{id}`
-pub async fn get_request(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> Response {
+pub async fn get_request(State(state): State<AppState>, Path(id): Path<String>) -> Response {
     match state.engine.get_request(&id) {
         Ok(req) => Json(req).into_response(),
         Err(err) => core_error_response(err),
@@ -65,10 +62,7 @@ pub async fn get_request(
 }
 
 /// `POST /api/v1/requests/{id}/approve`
-pub async fn approve_request(
-    State(state): State<AppState>,
-    Path(id): Path<String>,
-) -> Response {
+pub async fn approve_request(State(state): State<AppState>, Path(id): Path<String>) -> Response {
     match state.engine.approve_request(&id) {
         Ok((req, outbound)) => {
             state.dispatch_outbound(outbound);
@@ -134,10 +128,7 @@ pub async fn wait_connect(
 }
 
 /// `POST /api/v1/wait/tx?timeout_ms=10000`
-pub async fn wait_tx(
-    State(state): State<AppState>,
-    Query(query): Query<WaitQuery>,
-) -> Response {
+pub async fn wait_tx(State(state): State<AppState>, Query(query): Query<WaitQuery>) -> Response {
     wait_kind(state, RequestKind::SendTransaction, query).await
 }
 

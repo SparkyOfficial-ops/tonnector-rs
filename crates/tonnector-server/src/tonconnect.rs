@@ -24,7 +24,10 @@ pub async fn fetch_manifest(client: &reqwest::Client, manifest_url: &str) -> Dap
     };
 
     let Ok(resp) = client.get(manifest_url).send().await else {
-        tracing::warn!(manifest_url, "could not reach manifestUrl; using fallback metadata");
+        tracing::warn!(
+            manifest_url,
+            "could not reach manifestUrl; using fallback metadata"
+        );
         return fallback;
     };
     if !resp.status().is_success() {
@@ -105,7 +108,9 @@ pub async fn handle_universal_link(
     let Some(query) = raw_query.filter(|q| !q.trim().is_empty()) else {
         return (
             StatusCode::BAD_REQUEST,
-            Html(render_error_page("Missing TonConnect query parameters (?v=2&id=...&r=...)")),
+            Html(render_error_page(
+                "Missing TonConnect query parameters (?v=2&id=...&r=...)",
+            )),
         )
             .into_response();
     };
@@ -140,8 +145,16 @@ pub async fn handle_universal_link(
     }
 
     match request.status {
-        RequestStatus::Approved => Html(render_done_page("Connected!", "Approved automatically by policy. You can return to the dApp.")).into_response(),
-        RequestStatus::Rejected => Html(render_done_page("Declined", "Rejected automatically by policy. You can return to the dApp.")).into_response(),
+        RequestStatus::Approved => Html(render_done_page(
+            "Connected!",
+            "Approved automatically by policy. You can return to the dApp.",
+        ))
+        .into_response(),
+        RequestStatus::Rejected => Html(render_done_page(
+            "Declined",
+            "Rejected automatically by policy. You can return to the dApp.",
+        ))
+        .into_response(),
         _ => {
             let domain = request
                 .connect
@@ -153,8 +166,13 @@ pub async fn handle_universal_link(
                 .as_ref()
                 .and_then(|c| c.ton_proof_payload.as_ref())
                 .is_some();
-            Html(render_confirm_page(&request.id, &request.summary, domain, has_proof))
-                .into_response()
+            Html(render_confirm_page(
+                &request.id,
+                &request.summary,
+                domain,
+                has_proof,
+            ))
+            .into_response()
         }
     }
 }

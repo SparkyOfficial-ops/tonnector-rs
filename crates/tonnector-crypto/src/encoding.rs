@@ -18,7 +18,11 @@ pub fn to_hex(bytes: &[u8]) -> String {
 
 /// Decode hex string (accepting optional `0x` prefix and surrounding whitespace).
 pub fn from_hex(input: &str) -> Result<Vec<u8>> {
-    let clean = input.trim().strip_prefix("0x").or_else(|| input.trim().strip_prefix("0X")).unwrap_or(input.trim());
+    let clean = input
+        .trim()
+        .strip_prefix("0x")
+        .or_else(|| input.trim().strip_prefix("0X"))
+        .unwrap_or(input.trim());
     Ok(hex::decode(clean)?)
 }
 
@@ -26,9 +30,10 @@ pub fn from_hex(input: &str) -> Result<Vec<u8>> {
 pub fn from_hex_32(input: &str) -> Result<[u8; 32]> {
     let bytes = from_hex(input)?;
     let len = bytes.len();
-    bytes
-        .try_into()
-        .map_err(|_| CryptoError::InvalidKeyLength { expected: 32, actual: len })
+    bytes.try_into().map_err(|_| CryptoError::InvalidKeyLength {
+        expected: 32,
+        actual: len,
+    })
 }
 
 /// Encode bytes with standard base64 (`+`, `/`, `=` padding).

@@ -166,10 +166,13 @@ impl InternalWallet {
                 (a, i, wallet_v4r2_id(self.workchain))
             }
             WalletVersion::V5R1 => {
-                let (a, i) =
-                    wallet_v5r1_address(&pk, self.network.global_id(), self.workchain)
-                        .map_err(|e| CoreError::Ton(e.to_string()))?;
-                (a, i, wallet_v5r1_id(self.network.global_id(), self.workchain, 0))
+                let (a, i) = wallet_v5r1_address(&pk, self.network.global_id(), self.workchain)
+                    .map_err(|e| CoreError::Ton(e.to_string()))?;
+                (
+                    a,
+                    i,
+                    wallet_v5r1_id(self.network.global_id(), self.workchain, 0),
+                )
             }
         };
         let state_init_boc =
@@ -353,7 +356,7 @@ impl WalletEngine {
                 .wallets
                 .iter_mut()
                 .find(|w| w.id == active_id)
-                .ok_or_else(|| CoreError::WalletNotFound(active_id))?;
+                .ok_or(CoreError::WalletNotFound(active_id))?;
             if let Some(net) = network {
                 w.network = net;
             }
@@ -446,7 +449,7 @@ impl WalletEngine {
     pub fn list_sessions(&self) -> Vec<SessionInfo> {
         let guard = self.state.read();
         let mut list: Vec<SessionInfo> = guard.sessions.values().map(|s| s.info.clone()).collect();
-        list.sort_by(|a, b| b.connected_at.cmp(&a.connected_at));
+        list.sort_by_key(|b| std::cmp::Reverse(b.connected_at));
         list
     }
 
@@ -592,8 +595,8 @@ impl WalletEngine {
             }
             "sendTransaction" => {
                 let params = parse_send_tx_params(&app_req)?;
-                let (req, outbound) =
-                    self.enqueue_send_transaction(&from_norm, &to_norm, app_req.id, params, testnet)?;
+                let (req, outbound) = self
+                    .enqueue_send_transaction(&from_norm, &to_norm, app_req.id, params, testnet)?;
                 Ok(Some((Some(req), outbound)))
             }
             "signData" => {
@@ -672,9 +675,7 @@ impl WalletEngine {
             if vu <= now_secs {
                 Some(format!("validUntil ({vu}) is already expired!"))
             } else if vu > now_secs + 86_400 {
-                Some(format!(
-                    "validUntil ({vu}) is more than 24h in the future"
-                ))
+                Some(format!("validUntil ({vu}) is more than 24h in the future"))
             } else {
                 None
             }
@@ -688,14 +689,12 @@ impl WalletEngine {
             let parsed_addr = TonAddress::parse(&msg.address)
                 .map_err(|e| CoreError::Ton(format!("invalid message destination: {e}")))?;
             let formats = parsed_addr.formats(testnet);
-            let nano: u128 = msg
-                .amount
-                .trim()
-                .parse()
-                .map_err(|_| CoreError::Ton(format!("invalid nanoton amount: {}", msg.amount)))?;
+            let nano: u128 =
+                msg.amount.trim().parse().map_err(|_| {
+                    CoreError::Ton(format!("invalid nanoton amount: {}", msg.amount))
+                })?;
             total_nano = total_nano.saturating_add(nano);
-            let amount_ton =
-                format_nano_to_ton(&msg.amount).unwrap_or_else(|_| msg.amount.clone());
+            let amount_ton = format_nano_to_ton(&msg.amount).unwrap_or_else(|_| msg.amount.clone());
             let decoded = decode_payload_boc(msg.payload.as_deref(), testnet);
             let bounceable = if msg.state_init.is_some() {
                 false
@@ -725,7 +724,11 @@ impl WalletEngine {
             "Send {} TON ({} msg{})",
             total_amount_ton,
             inspected_messages.len(),
-            if inspected_messages.len() == 1 { "" } else { "s" }
+            if inspected_messages.len() == 1 {
+                ""
+            } else {
+                "s"
+            }
         );
 
         let req_id = Uuid::new_v4().to_string();
@@ -870,7 +873,10 @@ impl WalletEngine {
     }
 
     /// Approve a pending `connect`, `sendTransaction`, or `signData` request.
-    pub fn approve_request(&self, request_id: &str) -> Result<(WalletRequest, OutboundBridgeMessage)> {
+    pub fn approve_request(
+        &self,
+        request_id: &str,
+    ) -> Result<(WalletRequest, OutboundBridgeMessage)> {
         let req_snapshot = self.get_request(request_id)?;
         if req_snapshot.status != RequestStatus::Pending {
             return Err(CoreError::RequestAlreadyResolved(
@@ -896,7 +902,7 @@ impl WalletEngine {
                 .wallets
                 .iter()
                 .find(|w| w.id == active_id)
-                .ok_or_else(|| CoreError::WalletNotFound(active_id))?
+                .ok_or(CoreError::WalletNotFound(active_id))?
                 .clone();
             let profile = wallet.to_profile()?;
             let addr_hash = wallet.address_hash()?;
@@ -1044,7 +1050,7 @@ impl WalletEngine {
                 .wallets
                 .iter()
                 .position(|w| w.id == active_id)
-                .ok_or_else(|| CoreError::WalletNotFound(active_id))?;
+                .ok_or(CoreError::WalletNotFound(active_id))?;
 
             let transfers: Result<Vec<OutgoingTransfer>> = tx_info
                 .messages
@@ -1144,7 +1150,10 @@ impl WalletEngine {
         Ok((updated_req, outbound))
     }
 
-    fn approve_sign_data(&self, request_id: &str) -> Result<(WalletRequest, OutboundBridgeMessage)> {
+    fn approve_sign_data(
+        &self,
+        request_id: &str,
+    ) -> Result<(WalletRequest, OutboundBridgeMessage)> {
         let (updated_req, outbound) = {
             let mut guard = self.state.write();
             let latency_ms = guard.chaos.latency_ms;
@@ -1167,7 +1176,7 @@ impl WalletEngine {
                 .wallets
                 .iter()
                 .find(|w| w.id == active_id)
-                .ok_or_else(|| CoreError::WalletNotFound(active_id))?
+                .ok_or(CoreError::WalletNotFound(active_id))?
                 .clone();
             let profile = wallet.to_profile()?;
             let addr_hash = wallet.address_hash()?;
@@ -1204,8 +1213,8 @@ impl WalletEngine {
                     )
                 }
                 SignDataParams::Cell { schema, cell, .. } => {
-                    let payload_cell = cell_from_boc_base64(cell)
-                        .map_err(|e| CoreError::Ton(e.to_string()))?;
+                    let payload_cell =
+                        cell_from_boc_base64(cell).map_err(|e| CoreError::Ton(e.to_string()))?;
                     let user_addr = TonAddress::new(wallet.workchain, addr_hash);
                     let signing_cell =
                         build_sign_data_cell(schema, timestamp, &user_addr, &domain, payload_cell)
@@ -1303,12 +1312,13 @@ impl WalletEngine {
                     }
                 }
                 RequestKind::SendTransaction | RequestKind::SignData => {
-                    let session = guard
-                        .sessions
-                        .get(&req_clone.dapp_client_id)
-                        .ok_or_else(|| {
-                            CoreError::SessionNotFound(req_clone.dapp_client_id.clone())
-                        })?;
+                    let session =
+                        guard
+                            .sessions
+                            .get(&req_clone.dapp_client_id)
+                            .ok_or_else(|| {
+                                CoreError::SessionNotFound(req_clone.dapp_client_id.clone())
+                            })?;
                     let rpc_id = req_clone.rpc_id.clone().unwrap_or_default();
                     let resp = WalletRpcResponse::err(rpc_id, code, message);
                     let plaintext = serde_json::to_vec(&resp)?;

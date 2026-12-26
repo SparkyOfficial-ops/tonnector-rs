@@ -109,11 +109,7 @@ impl BridgeHub {
 
     /// Count currently active SSE connections across all client IDs.
     pub fn active_subscriber_count(&self) -> usize {
-        self.inner
-            .subscribers
-            .iter()
-            .map(|e| e.value().len())
-            .sum()
+        self.inner.subscribers.iter().map(|e| e.value().len()).sum()
     }
 
     /// Register a new SSE subscriber for one or more normalized `client_id`s

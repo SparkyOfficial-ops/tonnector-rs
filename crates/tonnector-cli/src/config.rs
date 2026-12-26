@@ -4,7 +4,9 @@ use anyhow::{Context, Result};
 use clap::{Parser, ValueEnum};
 use serde::Deserialize;
 use tonnector_bridge::{BridgeChaos, BridgeConfig};
-use tonnector_core::{ChaosConfig, EngineConfig, KeySource, Network, PolicyConfig, PolicyMode, WalletVersion};
+use tonnector_core::{
+    ChaosConfig, EngineConfig, KeySource, Network, PolicyConfig, PolicyMode, WalletVersion,
+};
 use tonnector_server::{EmulationProvider, ServerConfig};
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -55,7 +57,11 @@ pub struct CliArgs {
     pub network: Option<String>,
 
     /// Wallet contract version: v4r2 or v5r1 (W5)
-    #[arg(long = "wallet-version", alias = "wallet", env = "TONNECTOR_WALLET_VERSION")]
+    #[arg(
+        long = "wallet-version",
+        alias = "wallet",
+        env = "TONNECTOR_WALLET_VERSION"
+    )]
     pub wallet_version: Option<String>,
 
     /// Deterministic mock seed index (default: 0)
@@ -225,14 +231,20 @@ pub fn resolve_config(args: &CliArgs) -> Result<ResolvedRuntimeConfig> {
         .or(file_cfg.wallet.private_key)
         .filter(|s| !s.trim().is_empty())
     {
-        (KeySource::PrivateKeyHex { hex }, "custom private key".to_string())
+        (
+            KeySource::PrivateKeyHex { hex },
+            "custom private key".to_string(),
+        )
     } else if let Some(words) = args
         .mnemonic
         .clone()
         .or(file_cfg.wallet.mnemonic)
         .filter(|s| !s.trim().is_empty())
     {
-        (KeySource::Mnemonic { words }, "24-word mnemonic".to_string())
+        (
+            KeySource::Mnemonic { words },
+            "24-word mnemonic".to_string(),
+        )
     } else {
         let index = args.seed_index.or(file_cfg.wallet.seed_index).unwrap_or(0);
         (
@@ -270,10 +282,7 @@ pub fn resolve_config(args: &CliArgs) -> Result<ResolvedRuntimeConfig> {
         policy.tx = t.into();
     }
 
-    let latency_ms = args
-        .latency_ms
-        .or(file_cfg.chaos.latency_ms)
-        .unwrap_or(0);
+    let latency_ms = args.latency_ms.or(file_cfg.chaos.latency_ms).unwrap_or(0);
     let corrupt_ton_proof =
         args.corrupt_ton_proof || file_cfg.chaos.corrupt_ton_proof.unwrap_or(false);
     let drop_sse_probability = file_cfg.chaos.drop_sse_probability.unwrap_or(0.0);
@@ -301,10 +310,7 @@ pub fn resolve_config(args: &CliArgs) -> Result<ResolvedRuntimeConfig> {
         bridge.heartbeat_secs = v;
     }
 
-    let api_key = args
-        .emulate_api_key
-        .clone()
-        .or(file_cfg.emulation.api_key);
+    let api_key = args.emulate_api_key.clone().or(file_cfg.emulation.api_key);
     let emulation = match args.emulate_via {
         Some(CliEmulateProvider::Toncenter) => Some(EmulationProvider::Toncenter { api_key }),
         Some(CliEmulateProvider::Tonapi) => Some(EmulationProvider::Tonapi { api_key }),

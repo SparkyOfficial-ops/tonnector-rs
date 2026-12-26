@@ -48,7 +48,11 @@ pub async fn handle_bridge_events(
             .filter(|part| !part.is_empty())
             .collect::<Vec<_>>(),
         _ => {
-            return (StatusCode::BAD_REQUEST, "client_id query parameter required").into_response();
+            return (
+                StatusCode::BAD_REQUEST,
+                "client_id query parameter required",
+            )
+                .into_response();
         }
     };
 

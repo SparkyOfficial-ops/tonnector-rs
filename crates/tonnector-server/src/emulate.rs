@@ -126,15 +126,13 @@ pub async fn emulate_boc(
                 .json()
                 .await
                 .map_err(|e| format!("TonCenter JSON parse failed: {e}"))?;
-            let fee = raw
-                .get("source_fees")
-                .and_then(|f| {
-                    let in_fwd = f.get("in_fwd_fee").and_then(|v| v.as_u64()).unwrap_or(0);
-                    let storage = f.get("storage_fee").and_then(|v| v.as_u64()).unwrap_or(0);
-                    let gas = f.get("gas_fee").and_then(|v| v.as_u64()).unwrap_or(0);
-                    let fwd = f.get("fwd_fee").and_then(|v| v.as_u64()).unwrap_or(0);
-                    Some((in_fwd + storage + gas + fwd).to_string())
-                });
+            let fee = raw.get("source_fees").map(|f| {
+                let in_fwd = f.get("in_fwd_fee").and_then(|v| v.as_u64()).unwrap_or(0);
+                let storage = f.get("storage_fee").and_then(|v| v.as_u64()).unwrap_or(0);
+                let gas = f.get("gas_fee").and_then(|v| v.as_u64()).unwrap_or(0);
+                let fwd = f.get("fwd_fee").and_then(|v| v.as_u64()).unwrap_or(0);
+                (in_fwd + storage + gas + fwd).to_string()
+            });
             Ok(EmulationResult {
                 provider: "toncenter".to_string(),
                 network: network.as_str().to_string(),

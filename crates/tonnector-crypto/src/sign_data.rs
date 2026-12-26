@@ -61,6 +61,7 @@ pub fn sign_data_bytes(
 }
 
 /// Verify a base64 `signData` signature for text or binary payload.
+#[allow(clippy::too_many_arguments)]
 pub fn verify_sign_data_bytes(
     public_key: &[u8; 32],
     workchain: i32,

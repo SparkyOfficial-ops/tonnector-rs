@@ -33,7 +33,12 @@ pub fn mnemonic_to_seed(words: &[&str], password: &str) -> Result<[u8; 32]> {
     let entropy = mac.finalize().into_bytes();
 
     let mut dk = [0u8; 64];
-    pbkdf2_hmac::<Sha512>(&entropy, TON_DEFAULT_SEED_SALT, TON_PBKDF2_ITERATIONS, &mut dk);
+    pbkdf2_hmac::<Sha512>(
+        &entropy,
+        TON_DEFAULT_SEED_SALT,
+        TON_PBKDF2_ITERATIONS,
+        &mut dk,
+    );
 
     let mut seed = [0u8; 32];
     seed.copy_from_slice(&dk[..32]);

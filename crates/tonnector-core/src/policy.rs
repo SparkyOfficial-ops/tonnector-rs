@@ -118,9 +118,7 @@ impl PolicyConfig {
                     },
                     ScriptedAction::Reject => PolicyDecision::Reject {
                         code: rule.code.unwrap_or(self.reject_code),
-                        message: rule
-                            .message
-                            .unwrap_or_else(|| self.reject_message.clone()),
+                        message: rule.message.unwrap_or_else(|| self.reject_message.clone()),
                         delay_ms: rule.delay_ms,
                     },
                 };

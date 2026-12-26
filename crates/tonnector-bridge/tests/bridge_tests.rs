@@ -45,8 +45,14 @@ async fn bridge_delivers_live_and_replays_by_last_event_id() {
     assert_eq!(missed[0].message, "ZW5jcnlwdGVkLTI=");
 
     // 3. Publish live message #3 -> delivered immediately to active subscriber
-    hub.publish("walletA", "dapp1", "ZW5jcnlwdGVkLTM=".into(), Some(60), None)
-        .unwrap();
+    hub.publish(
+        "walletA",
+        "dapp1",
+        "ZW5jcnlwdGVkLTM=".into(),
+        Some(60),
+        None,
+    )
+    .unwrap();
     let live = tokio::time::timeout(Duration::from_secs(2), sub.rx.recv())
         .await
         .unwrap()

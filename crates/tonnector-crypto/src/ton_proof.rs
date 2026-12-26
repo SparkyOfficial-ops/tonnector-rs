@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{from_base64_flexible, sha256, to_base64, verify_ed25519, CryptoError, Result, WalletKeypair};
+use crate::{
+    from_base64_flexible, sha256, to_base64, verify_ed25519, CryptoError, Result, WalletKeypair,
+};
 
 const TON_PROOF_PREFIX: &[u8] = b"ton-proof-item-v2/";
 const TON_CONNECT_PREFIX: &[u8] = b"ton-connect";

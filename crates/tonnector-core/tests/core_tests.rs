@@ -17,7 +17,10 @@ fn parses_tc_and_universal_connect_links() {
     assert_eq!(parsed_tc.client_id, dapp.session_id());
     assert_eq!(parsed_tc.request.items.len(), 2);
 
-    let universal = format!("http://127.0.0.1:8080/tc?v=2&id={}&r={encoded}", dapp.session_id());
+    let universal = format!(
+        "http://127.0.0.1:8080/tc?v=2&id={}&r={encoded}",
+        dapp.session_id()
+    );
     let parsed_http = parse_connect_uri(&universal).expect("universal link");
     assert_eq!(parsed_http.client_id, dapp.session_id());
 }
@@ -126,8 +129,7 @@ async fn full_encrypted_connect_ton_proof_and_jetton_tx_flow() {
 
     // 2. dApp sends an encrypted sendTransaction with a 10 USDT TEP-74 Jetton transfer
     let dest = TonAddress::new(0, [0x99u8; 32]);
-    let jetton_cell =
-        build_jetton_transfer_cell(1, 10_000_000, &dest, None, 1, None).unwrap();
+    let jetton_cell = build_jetton_transfer_cell(1, 10_000_000, &dest, None, 1, None).unwrap();
     let jetton_boc = cell_to_boc_base64(&jetton_cell).unwrap();
 
     let tx_params = serde_json::json!({
@@ -184,11 +186,8 @@ async fn full_encrypted_connect_ton_proof_and_jetton_tx_flow() {
         ..Default::default()
     });
     let dapp2 = SessionCrypto::generate();
-    let parsed2 = parse_connect_uri(&format!(
-        "tc://?v=2&id={}&r={encoded}",
-        dapp2.session_id()
-    ))
-    .unwrap();
+    let parsed2 =
+        parse_connect_uri(&format!("tc://?v=2&id={}&r={encoded}", dapp2.session_id())).unwrap();
     let (_, out2) = engine
         .open_connect_request(
             parsed2,

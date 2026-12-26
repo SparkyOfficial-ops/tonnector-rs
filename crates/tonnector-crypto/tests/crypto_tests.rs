@@ -109,7 +109,15 @@ fn sign_data_text_and_binary_roundtrip() {
     .is_err());
 
     let bin_payload = [0xde, 0xad, 0xbe, 0xef];
-    let sig_bin = sign_data_bytes(&kp, 0, &addr, domain, ts, SignDataKind::Binary, &bin_payload);
+    let sig_bin = sign_data_bytes(
+        &kp,
+        0,
+        &addr,
+        domain,
+        ts,
+        SignDataKind::Binary,
+        &bin_payload,
+    );
     verify_sign_data_bytes(
         &kp.public_key_bytes(),
         0,

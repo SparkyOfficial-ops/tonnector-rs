@@ -136,7 +136,7 @@ pub fn build_internal_message(
     match body {
         Some(body_cell) => {
             // Store inline if it fits comfortably with zero refs; otherwise store as ref.
-            if body_cell.refs().is_empty() && body_cell.bit_len() + 1 <= b.remaining_bits() {
+            if body_cell.refs().is_empty() && body_cell.bit_len() < b.remaining_bits() {
                 b.store_bit(false)?;
                 b.store_cell_bits(&body_cell)?;
             } else {

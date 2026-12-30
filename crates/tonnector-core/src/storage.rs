@@ -28,6 +28,7 @@ pub struct PersistedSession {
     pub wallet_secret_key_hex: String,
 }
 
+// korsai-ignore[impl-away-from-type]: storage module extends WalletEngine with persistence and event-waiting operations
 impl WalletEngine {
     /// Block until a matching request (`Connect` / `SendTransaction` / `SignData`) arrives
     /// (or return immediately if an unresolved pending request of that kind already exists).
@@ -70,37 +71,51 @@ impl WalletEngine {
         .map_err(|_| CoreError::Timeout(timeout_ms))?
     }
 
+    fn build_persisted_state(&self) -> PersistedState {
+        let guard = self.state.read();
+        let wallet_seqnos = guard
+            .wallets
+            .iter()
+            .map(|w| (w.id.clone(), w.seqno))
+            .collect();
+        let sessions = guard
+            .sessions
+            .values()
+            .filter(|s| s.info.active)
+            .map(|s| PersistedSession {
+                info: s.info.clone(),
+                wallet_secret_key_hex: to_hex(&s.crypto.secret_key_bytes()),
+            })
+            .collect();
+        PersistedState {
+            active_wallet_id: guard.active_wallet_id.clone(),
+            next_event_id: guard.next_event_id,
+            wallet_seqnos,
+            sessions,
+        }
+    }
+
     /// Save active sessions and wallet seqnos to a JSON file (`--state-file`).
     pub fn save_state_file(&self, path: &Path) -> Result<()> {
-        let snapshot = {
-            let guard = self.state.read();
-            let wallet_seqnos = guard
-                .wallets
-                .iter()
-                .map(|w| (w.id.clone(), w.seqno))
-                .collect();
-            let sessions = guard
-                .sessions
-                .values()
-                .filter(|s| s.info.active)
-                .map(|s| PersistedSession {
-                    info: s.info.clone(),
-                    wallet_secret_key_hex: to_hex(&s.crypto.secret_key_bytes()),
-                })
-                .collect();
-            PersistedState {
-                active_wallet_id: guard.active_wallet_id.clone(),
-                next_event_id: guard.next_event_id,
-                wallet_seqnos,
-                sessions,
-            }
-        };
+        let snapshot = self.build_persisted_state();
 
         if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
             std::fs::create_dir_all(parent)?;
         }
         let json = serde_json::to_string_pretty(&snapshot)?;
         std::fs::write(path, json)?;
+        Ok(())
+    }
+
+    /// Asynchronously save active sessions and wallet seqnos to a JSON file (`--state-file`).
+    pub async fn save_state_file_async(&self, path: &Path) -> Result<()> {
+        let snapshot = self.build_persisted_state();
+
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            tokio::fs::create_dir_all(parent).await?;
+        }
+        let json = serde_json::to_string_pretty(&snapshot)?;
+        tokio::fs::write(path, json).await?;
         Ok(())
     }
 

@@ -20,6 +20,7 @@ pub struct DappManifest {
 impl DappManifest {
     /// Extract the domain host (without scheme/path) required by `ton_proof` and `signData`.
     pub fn domain(&self) -> String {
+        // korsai-ignore[silent-error]: non-URL manifest values intentionally fall back to manual host extraction
         if let Ok(parsed) = url::Url::parse(&self.url) {
             if let Some(host) = parsed.host_str() {
                 return host.to_string();

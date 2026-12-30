@@ -79,8 +79,7 @@ pub fn parse_connect_uri(input: &str) -> Result<ParsedConnectUri> {
         .filter(|r| !r.is_empty())
         .ok_or_else(|| CoreError::InvalidUri("missing `r` (connect request) parameter".into()))?;
 
-    let request: ConnectRequest = serde_json::from_str(&request_json)
-        .map_err(|e| CoreError::InvalidUri(format!("invalid `r` JSON payload: {e}")))?;
+    let request: ConnectRequest = serde_json::from_str(&request_json)?;
 
     if request.manifest_url.trim().is_empty() {
         return Err(CoreError::InvalidUri(

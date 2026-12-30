@@ -382,7 +382,7 @@ impl WalletEngine {
         activate: bool,
     ) -> Result<WalletProfile> {
         let keypair = derive_keypair(&key_source)?;
-        let id = format!("wallet-{}", &Uuid::new_v4().to_string()[..8]);
+        let id = format!("wallet-{:08x}", Uuid::new_v4().as_fields().0);
         let internal = InternalWallet {
             id: id.clone(),
             label,
@@ -534,14 +534,29 @@ impl WalletEngine {
             guard.policy.evaluate(PolicyTarget::Connect)
         };
 
+        self.finalize_enqueued_request(&req_id, request, decision, None)
+    }
+
+    fn finalize_enqueued_request(
+        &self,
+        req_id: &str,
+        request: WalletRequest,
+        decision: PolicyDecision,
+        forced_err: Option<(i32, String)>,
+    ) -> Result<(WalletRequest, Option<OutboundBridgeMessage>)> {
         let _ = self.events_tx.send(EngineEvent::RequestCreated {
             request: request.clone(),
         });
 
+        if let Some((code, msg)) = forced_err {
+            let (updated, outbound) = self.reject_request(req_id, code, &msg)?;
+            return Ok((updated, Some(outbound)));
+        }
+
         match decision {
             PolicyDecision::Manual => Ok((request, None)),
             PolicyDecision::Approve { delay_ms } => {
-                let (updated, mut outbound) = self.approve_request(&req_id)?;
+                let (updated, mut outbound) = self.approve_request(req_id)?;
                 outbound.delay_ms = outbound.delay_ms.saturating_add(delay_ms);
                 Ok((updated, Some(outbound)))
             }
@@ -550,7 +565,7 @@ impl WalletEngine {
                 message,
                 delay_ms,
             } => {
-                let (updated, mut outbound) = self.reject_request(&req_id, code, &message)?;
+                let (updated, mut outbound) = self.reject_request(req_id, code, &message)?;
                 outbound.delay_ms = outbound.delay_ms.saturating_add(delay_ms);
                 Ok((updated, Some(outbound)))
             }
@@ -694,7 +709,8 @@ impl WalletEngine {
                     CoreError::Ton(format!("invalid nanoton amount: {}", msg.amount))
                 })?;
             total_nano = total_nano.saturating_add(nano);
-            let amount_ton = format_nano_to_ton(&msg.amount).unwrap_or_else(|_| msg.amount.clone());
+            let amount_ton =
+                format_nano_to_ton(&msg.amount).map_err(|e| CoreError::Ton(e.to_string()))?;
             let decoded = decode_payload_boc(msg.payload.as_deref(), testnet);
             let bounceable = if msg.state_init.is_some() {
                 false
@@ -719,7 +735,7 @@ impl WalletEngine {
 
         let total_amount_nano = total_nano.to_string();
         let total_amount_ton =
-            format_nano_to_ton(&total_amount_nano).unwrap_or_else(|_| total_amount_nano.clone());
+            format_nano_to_ton(&total_amount_nano).map_err(|e| CoreError::Ton(e.to_string()))?;
         let summary = format!(
             "Send {} TON ({} msg{})",
             total_amount_ton,
@@ -777,32 +793,7 @@ impl WalletEngine {
             (dec, forced)
         };
 
-        let _ = self.events_tx.send(EngineEvent::RequestCreated {
-            request: request.clone(),
-        });
-
-        if let Some((code, msg)) = forced_err {
-            let (updated, outbound) = self.reject_request(&req_id, code, &msg)?;
-            return Ok((updated, Some(outbound)));
-        }
-
-        match decision {
-            PolicyDecision::Manual => Ok((request, None)),
-            PolicyDecision::Approve { delay_ms } => {
-                let (updated, mut outbound) = self.approve_request(&req_id)?;
-                outbound.delay_ms = outbound.delay_ms.saturating_add(delay_ms);
-                Ok((updated, Some(outbound)))
-            }
-            PolicyDecision::Reject {
-                code,
-                message,
-                delay_ms,
-            } => {
-                let (updated, mut outbound) = self.reject_request(&req_id, code, &message)?;
-                outbound.delay_ms = outbound.delay_ms.saturating_add(delay_ms);
-                Ok((updated, Some(outbound)))
-            }
-        }
+        self.finalize_enqueued_request(&req_id, request, decision, forced_err)
     }
 
     fn enqueue_sign_data(
@@ -849,27 +840,7 @@ impl WalletEngine {
             guard.policy.evaluate(PolicyTarget::SignData)
         };
 
-        let _ = self.events_tx.send(EngineEvent::RequestCreated {
-            request: request.clone(),
-        });
-
-        match decision {
-            PolicyDecision::Manual => Ok((request, None)),
-            PolicyDecision::Approve { delay_ms } => {
-                let (updated, mut outbound) = self.approve_request(&req_id)?;
-                outbound.delay_ms = outbound.delay_ms.saturating_add(delay_ms);
-                Ok((updated, Some(outbound)))
-            }
-            PolicyDecision::Reject {
-                code,
-                message,
-                delay_ms,
-            } => {
-                let (updated, mut outbound) = self.reject_request(&req_id, code, &message)?;
-                outbound.delay_ms = outbound.delay_ms.saturating_add(delay_ms);
-                Ok((updated, Some(outbound)))
-            }
-        }
+        self.finalize_enqueued_request(&req_id, request, decision, None)
     }
 
     /// Approve a pending `connect`, `sendTransaction`, or `signData` request.
@@ -1165,7 +1136,7 @@ impl WalletEngine {
                 .position(|r| r.id == request_id)
                 .ok_or_else(|| CoreError::RequestNotFound(request_id.to_string()))?;
 
-            let req_clone = guard.requests[req_idx].clone();
+            let req_clone = &guard.requests[req_idx];
             let sign_info = req_clone
                 .sign_data
                 .clone()
@@ -1176,8 +1147,7 @@ impl WalletEngine {
                 .wallets
                 .iter()
                 .find(|w| w.id == active_id)
-                .ok_or(CoreError::WalletNotFound(active_id))?
-                .clone();
+                .ok_or(CoreError::WalletNotFound(active_id))?;
             let profile = wallet.to_profile()?;
             let addr_hash = wallet.address_hash()?;
 
@@ -1186,7 +1156,7 @@ impl WalletEngine {
                 .get(&req_clone.dapp_client_id)
                 .ok_or_else(|| CoreError::SessionNotFound(req_clone.dapp_client_id.clone()))?;
 
-            let domain = session.info.domain.clone();
+            let domain = &session.info.domain;
             let timestamp = Utc::now().timestamp() as u64;
 
             let signature = match &sign_info.params {
@@ -1194,7 +1164,7 @@ impl WalletEngine {
                     &wallet.keypair,
                     wallet.workchain,
                     &addr_hash,
-                    &domain,
+                    domain,
                     timestamp,
                     SignDataKind::Text,
                     text.as_bytes(),
@@ -1206,7 +1176,7 @@ impl WalletEngine {
                         &wallet.keypair,
                         wallet.workchain,
                         &addr_hash,
-                        &domain,
+                        domain,
                         timestamp,
                         SignDataKind::Binary,
                         &raw,
@@ -1217,7 +1187,7 @@ impl WalletEngine {
                         cell_from_boc_base64(cell).map_err(|e| CoreError::Ton(e.to_string()))?;
                     let user_addr = TonAddress::new(wallet.workchain, addr_hash);
                     let signing_cell =
-                        build_sign_data_cell(schema, timestamp, &user_addr, &domain, payload_cell)
+                        build_sign_data_cell(schema, timestamp, &user_addr, domain, payload_cell)
                             .map_err(|e| CoreError::Ton(e.to_string()))?;
                     sign_cell_hash(&wallet.keypair, &signing_cell.hash())
                 }
@@ -1389,10 +1359,13 @@ fn derive_keypair(source: &KeySource) -> Result<WalletKeypair> {
     }
 }
 
-fn parse_send_tx_params(req: &AppRequest) -> Result<SendTransactionParams> {
+fn parse_first_param<T: serde::de::DeserializeOwned>(
+    req: &AppRequest,
+    missing_message: &str,
+) -> Result<T> {
     let first = req.params.first().ok_or_else(|| CoreError::Protocol {
         code: error_codes::BAD_REQUEST,
-        message: "sendTransaction missing params[0]".into(),
+        message: missing_message.into(),
     })?;
     match first {
         serde_json::Value::String(s) => Ok(serde_json::from_str(s)?),
@@ -1400,13 +1373,10 @@ fn parse_send_tx_params(req: &AppRequest) -> Result<SendTransactionParams> {
     }
 }
 
+fn parse_send_tx_params(req: &AppRequest) -> Result<SendTransactionParams> {
+    parse_first_param(req, "sendTransaction missing params[0]")
+}
+
 fn parse_sign_data_params(req: &AppRequest) -> Result<SignDataParams> {
-    let first = req.params.first().ok_or_else(|| CoreError::Protocol {
-        code: error_codes::BAD_REQUEST,
-        message: "signData missing params[0]".into(),
-    })?;
-    match first {
-        serde_json::Value::String(s) => Ok(serde_json::from_str(s)?),
-        other => Ok(serde_json::from_value(other.clone())?),
-    }
+    parse_first_param(req, "signData missing params[0]")
 }

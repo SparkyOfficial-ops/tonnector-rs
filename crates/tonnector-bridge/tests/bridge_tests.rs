@@ -53,7 +53,7 @@ async fn bridge_delivers_live_and_replays_by_last_event_id() {
         None,
     )
     .unwrap();
-    let live = tokio::time::timeout(Duration::from_secs(2), sub.rx.recv())
+    let live = tokio::time::timeout(Duration::from_secs(2), sub.recv())
         .await
         .unwrap()
         .unwrap();
@@ -61,7 +61,7 @@ async fn bridge_delivers_live_and_replays_by_last_event_id() {
     assert_eq!(live.message, "ZW5jcnlwdGVkLTM=");
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn bridge_validates_ttl_and_expires_messages() {
     let hub = BridgeHub::new(BridgeConfig::default());
     let app = bridge_router(hub.clone(), None);
@@ -79,10 +79,10 @@ async fn bridge_validates_ttl_and_expires_messages() {
         .unwrap();
     assert_eq!(bad_ttl.status(), StatusCode::BAD_REQUEST);
 
-    // Publish with 1s TTL, wait slightly past 1s, then purge -> no replay
+    // Publish with 1s TTL, advance paused clock past 1s, then purge -> no replay
     hub.publish("a", "b", "short-lived".into(), Some(1), None)
         .unwrap();
-    tokio::time::sleep(Duration::from_millis(1150)).await;
+    tokio::time::advance(Duration::from_millis(1150)).await;
     let purged = hub.purge_expired();
     assert_eq!(purged, 1);
 

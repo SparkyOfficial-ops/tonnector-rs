@@ -1,10 +1,11 @@
 use std::collections::VecDeque;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use dashmap::DashMap;
 use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
+use tokio::time::Instant;
 
 /// Configuration knobs for the local TonConnect 2.0 HTTP Bridge.
 #[derive(Debug, Clone)]
@@ -71,8 +72,9 @@ impl MessageStore {
 
     /// Insert a message into the recipient's TTL queue and append to the global frame log.
     pub fn push(&self, msg: StoredBridgeMessage) -> BridgeFrameLog {
-        let preview = if msg.message.len() > 48 {
-            format!("{}…", &msg.message[..48])
+        let preview = if msg.message.chars().count() > 48 {
+            let truncated: String = msg.message.chars().take(48).collect();
+            format!("{truncated}…")
         } else {
             msg.message.clone()
         };

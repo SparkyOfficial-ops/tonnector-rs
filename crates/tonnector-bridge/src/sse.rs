@@ -8,6 +8,7 @@ use axum::response::{IntoResponse, Response};
 use futures_util::stream::Stream;
 use serde::{Deserialize, Serialize};
 
+use crate::hub::BridgeSubEvent;
 use crate::{BridgeHub, StoredBridgeMessage};
 
 /// Query parameters for `GET /bridge/events`.
@@ -24,11 +25,20 @@ struct SseBridgePayload<'a> {
 }
 
 fn to_sse_event(msg: &StoredBridgeMessage) -> Event {
-    let data = serde_json::to_string(&SseBridgePayload {
+    let data = match serde_json::to_string(&SseBridgePayload {
         from: &msg.from,
         message: &msg.message,
-    })
-    .unwrap_or_else(|_| "{}".to_string());
+    }) {
+        Ok(json) => json,
+        Err(err) => {
+            tracing::error!(
+                error = %err,
+                event_id = msg.event_id,
+                "failed to serialize SSE bridge payload"
+            );
+            "{}".to_string()
+        }
+    };
 
     Event::default()
         .id(msg.event_id.to_string())
@@ -111,15 +121,15 @@ fn build_sse_stream(
         }
 
         loop {
-            tokio::select! {
-                _ = sub.drop_rx.recv() => {
+            match sub.next_event().await {
+                BridgeSubEvent::ForceDrop => {
                     tracing::warn!("Chaos Mode: forcing SSE stream disconnect");
                     break;
                 }
-                maybe_msg = sub.rx.recv() => {
-                    let Some(msg) = maybe_msg else {
-                        break;
-                    };
+                BridgeSubEvent::Closed => {
+                    break;
+                }
+                BridgeSubEvent::Message(msg) => {
                     if msg.event_id <= last_sent_id {
                         continue;
                     }

@@ -16,13 +16,38 @@ pub struct BridgeChaos {
     pub drop_sse_probability: f64,
 }
 
+/// Event yielded by [`BridgeSubscription::next_event`].
+pub enum BridgeSubEvent {
+    Message(StoredBridgeMessage),
+    ForceDrop,
+    Closed,
+}
+
 /// Active SSE subscriber handle registered for one or more `client_id`s.
 pub struct BridgeSubscription {
     pub id: u64,
     pub client_ids: Vec<String>,
-    pub rx: mpsc::UnboundedReceiver<StoredBridgeMessage>,
-    pub drop_rx: broadcast::Receiver<()>,
+    rx: mpsc::UnboundedReceiver<StoredBridgeMessage>,
+    drop_rx: broadcast::Receiver<()>,
     hub: BridgeHub,
+}
+
+impl BridgeSubscription {
+    /// Receive the next live bridge message for this subscription.
+    pub async fn recv(&mut self) -> Option<StoredBridgeMessage> {
+        self.rx.recv().await
+    }
+
+    /// Wait for the next live message or a chaos force-disconnect signal.
+    pub async fn next_event(&mut self) -> BridgeSubEvent {
+        tokio::select! {
+            _ = self.drop_rx.recv() => BridgeSubEvent::ForceDrop,
+            maybe_msg = self.rx.recv() => match maybe_msg {
+                Some(msg) => BridgeSubEvent::Message(msg),
+                None => BridgeSubEvent::Closed,
+            }
+        }
+    }
 }
 
 impl Drop for BridgeSubscription {

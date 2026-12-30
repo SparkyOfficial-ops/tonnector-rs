@@ -81,11 +81,15 @@ impl SessionCrypto {
 
     /// Decrypt `nonce || ciphertext` received from `sender_public_key`.
     pub fn decrypt(&self, payload: &[u8], sender_public_key: &[u8; 32]) -> Result<Vec<u8>> {
-        if payload.len() <= NONCE_LEN {
+        let (Some(nonce_bytes), Some(ciphertext)) =
+            (payload.get(..NONCE_LEN), payload.get(NONCE_LEN..))
+        else {
+            return Err(CryptoError::CiphertextTooShort);
+        };
+        if ciphertext.is_empty() {
             return Err(CryptoError::CiphertextTooShort);
         }
-        let nonce = Nonce::from_slice(&payload[..NONCE_LEN]);
-        let ciphertext = &payload[NONCE_LEN..];
+        let nonce = Nonce::from_slice(nonce_bytes);
         let peer_pk = PublicKey::from(*sender_public_key);
         let salsa_box = SalsaBox::new(&peer_pk, &self.secret_key);
         salsa_box

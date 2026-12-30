@@ -4,7 +4,7 @@ use tonnector_ton::{
     cell_from_boc_base64, cell_to_boc, cell_to_boc_base64, cells_to_boc, decode_payload_boc,
     decode_payload_cell, format_nano_to_ton, sign_v4r2_transfer, sign_v5r1_transfer,
     store_addr_std, store_coins, wallet_v4r2_address, wallet_v4r2_code, wallet_v5r1_address,
-    wallet_v5r1_code, CellBuilder, DecodedPayload, OutgoingTransfer, TonAddress,
+    wallet_v5r1_code, BocChecksum, CellBuilder, DecodedPayload, OutgoingTransfer, TonAddress,
     OP_DEDUST_SWAP_NATIVE, OP_JETTON_BURN, OP_STONFI_SWAP_V1,
 };
 
@@ -36,7 +36,11 @@ fn boc_with_crc32c_roundtrip_and_corruption_detection() {
     root.store_ref(child_cell).unwrap();
     let root_cell = root.build();
 
-    let mut boc = cells_to_boc(&[std::sync::Arc::new(root_cell.clone())], true).unwrap();
+    let mut boc = cells_to_boc(
+        &[std::sync::Arc::new(root_cell.clone())],
+        BocChecksum::Crc32c,
+    )
+    .unwrap();
     let decoded = cell_from_boc(&boc).unwrap();
     assert_eq!(decoded.hash(), root_cell.hash());
     assert_eq!(decoded.bit_len(), 5);
@@ -51,10 +55,10 @@ fn ton_address_raw_and_friendly_roundtrip() {
     let kp = WalletKeypair::from_deterministic_index(0);
     let (addr, _init) = wallet_v4r2_address(&kp.public_key_bytes(), 0).unwrap();
 
-    let bounce_mainnet = addr.to_friendly(true, false);
-    let non_bounce_mainnet = addr.to_friendly(false, false);
-    let bounce_testnet = addr.to_friendly(true, true);
-    let non_bounce_testnet = addr.to_friendly(false, true);
+    let bounce_mainnet = addr.to_bounceable(false);
+    let non_bounce_mainnet = addr.to_non_bounceable(false);
+    let bounce_testnet = addr.to_bounceable(true);
+    let non_bounce_testnet = addr.to_non_bounceable(true);
 
     assert!(bounce_mainnet.starts_with("EQ"));
     assert!(non_bounce_mainnet.starts_with("UQ"));

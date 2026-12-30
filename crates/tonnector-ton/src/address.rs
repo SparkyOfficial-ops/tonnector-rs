@@ -47,27 +47,22 @@ impl TonAddress {
                 .trim()
                 .parse()
                 .map_err(|_| TonError::InvalidAddress(format!("invalid workchain: {wc_str}")))?;
-            let hash = from_hex_32(hash_str)
-                .map_err(|e| TonError::InvalidAddress(format!("invalid hash: {e}")))?;
+            let hash = from_hex_32(hash_str)?;
             return Ok(Self::new(workchain, hash));
         }
 
-        let bytes = from_base64_flexible(s)
-            .map_err(|e| TonError::InvalidAddress(format!("invalid base64: {e}")))?;
-        if bytes.len() != 36 {
-            return Err(TonError::InvalidAddress(format!(
-                "expected 36 bytes, got {}",
-                bytes.len()
-            )));
-        }
+        let bytes = from_base64_flexible(s)?;
+        let buf: [u8; 36] = bytes.try_into().map_err(|v: Vec<u8>| {
+            TonError::InvalidAddress(format!("expected 36 bytes, got {}", v.len()))
+        })?;
 
-        let expected_crc = u16::from_be_bytes([bytes[34], bytes[35]]);
-        let actual_crc = crc16_ccitt(&bytes[..34]);
+        let [tag, wc, hash @ .., crc_hi, crc_lo] = buf;
+        let expected_crc = u16::from_be_bytes([crc_hi, crc_lo]);
+        let actual_crc = crc16_ccitt(&buf[..34]);
         if expected_crc != actual_crc {
             return Err(TonError::InvalidChecksum);
         }
 
-        let tag = bytes[0];
         let testnet_only = (tag & 0x80) != 0;
         let base_tag = tag & 0x7f;
         let bounceable = match base_tag {
@@ -80,9 +75,7 @@ impl TonAddress {
             }
         };
 
-        let workchain = (bytes[1] as i8) as i32;
-        let mut hash = [0u8; 32];
-        hash.copy_from_slice(&bytes[2..34]);
+        let workchain = (wc as i8) as i32;
 
         Ok(Self {
             workchain,
@@ -97,9 +90,17 @@ impl TonAddress {
         format!("{}:{}", self.workchain, to_hex(&self.hash))
     }
 
-    /// User-friendly base64url (no padding) address (`EQ...`, `UQ...`, `kQ...`, `0Q...`).
-    pub fn to_friendly(&self, bounceable: bool, testnet: bool) -> String {
-        let mut tag: u8 = if bounceable { 0x11 } else { 0x51 };
+    /// User-friendly bounceable base64url (no padding) address (`EQ...` / `kQ...`).
+    pub fn to_bounceable(&self, testnet: bool) -> String {
+        self.encode_friendly(0x11, testnet)
+    }
+
+    /// User-friendly non-bounceable base64url (no padding) address (`UQ...` / `0Q...`).
+    pub fn to_non_bounceable(&self, testnet: bool) -> String {
+        self.encode_friendly(0x51, testnet)
+    }
+
+    fn encode_friendly(&self, mut tag: u8, testnet: bool) -> String {
         if testnet {
             tag |= 0x80;
         }
@@ -117,8 +118,8 @@ impl TonAddress {
     pub fn formats(&self, testnet: bool) -> AddressFormats {
         AddressFormats {
             raw: self.to_raw(),
-            bounceable: self.to_friendly(true, testnet),
-            non_bounceable: self.to_friendly(false, testnet),
+            bounceable: self.to_bounceable(testnet),
+            non_bounceable: self.to_non_bounceable(testnet),
         }
     }
 }

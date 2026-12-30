@@ -141,7 +141,7 @@ async fn full_http_sse_and_control_api_e2e_flow() {
     let tx_params = json!({
         "valid_until": chrono::Utc::now().timestamp() + 300,
         "messages": [{
-            "address": dest.to_friendly(true, true),
+            "address": dest.to_bounceable(true),
             "amount": "50000000",
             "payload": jetton_boc
         }]

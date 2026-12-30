@@ -135,7 +135,7 @@ async fn full_encrypted_connect_ton_proof_and_jetton_tx_flow() {
     let tx_params = serde_json::json!({
         "valid_until": chrono::Utc::now().timestamp() + 300,
         "messages": [{
-            "address": dest.to_friendly(true, true),
+            "address": dest.to_bounceable(true),
             "amount": "50000000",
             "payload": jetton_boc
         }]

@@ -8,7 +8,7 @@ pub fn store_coins(builder: &mut CellBuilder, nano: u128) -> Result<()> {
     }
     let bytes = nano.to_be_bytes();
     let first_nonzero = bytes.iter().position(|&b| b != 0).unwrap_or(15);
-    let significant = &bytes[first_nonzero..];
+    let significant = bytes.get(first_nonzero..).unwrap_or(&[]);
     if significant.len() > 15 {
         return Err(TonError::InvalidAmount(format!(
             "nanoton amount exceeds VarUInt16 limit: {nano}"
@@ -74,8 +74,9 @@ pub fn load_msg_address(slice: &mut CellSlice<'_>) -> Result<Option<TonAddress>>
             }
             let workchain = slice.load_int(8)? as i32;
             let hash_vec = slice.load_bytes(32)?;
-            let mut hash = [0u8; 32];
-            hash.copy_from_slice(&hash_vec);
+            let hash: [u8; 32] = hash_vec
+                .try_into()
+                .map_err(|_| TonError::InvalidAddress("address hash must be 32 bytes".into()))?;
             Ok(Some(TonAddress::new(workchain, hash)))
         }
         other => Err(TonError::InvalidAddress(format!(
@@ -95,6 +96,20 @@ pub fn build_state_init(code: Cell, data: Cell) -> Result<Cell> {
     b.store_ref(data)?;
     b.store_bit(false)?; // library = nothing
     Ok(b.build())
+}
+
+fn store_maybe_state_init(b: &mut CellBuilder, state_init: Option<Cell>) -> Result<()> {
+    match state_init {
+        Some(init_cell) => {
+            b.store_bit(true)?; // Maybe = Just
+            b.store_bit(true)?; // Either = Right (^StateInit)
+            b.store_ref(init_cell)?;
+        }
+        None => {
+            b.store_bit(false)?;
+        }
+    }
+    Ok(())
 }
 
 /// Build a `MessageRelaxed` internal message (`int_msg_info$0`) for wallet transfer outgoing actions.
@@ -121,16 +136,7 @@ pub fn build_internal_message(
     b.store_uint(0, 32)?; // created_at = 0
 
     // init:(Maybe (Either StateInit ^StateInit))
-    match state_init {
-        Some(init_cell) => {
-            b.store_bit(true)?; // Maybe = Just
-            b.store_bit(true)?; // Either = Right (^StateInit)
-            b.store_ref(init_cell)?;
-        }
-        None => {
-            b.store_bit(false)?;
-        }
-    }
+    store_maybe_state_init(&mut b, state_init)?;
 
     // body:(Either X ^X)
     match body {
@@ -166,16 +172,7 @@ pub fn build_external_in_message(
     store_coins(&mut b, 0)?;
 
     // init:(Maybe (Either StateInit ^StateInit))
-    match state_init {
-        Some(init_cell) => {
-            b.store_bit(true)?; // Just
-            b.store_bit(true)?; // Right (^StateInit)
-            b.store_ref(init_cell)?;
-        }
-        None => {
-            b.store_bit(false)?;
-        }
-    }
+    store_maybe_state_init(&mut b, state_init)?;
 
     // body:(Either X ^X), store as Right (^Cell) for universal compatibility
     b.store_bit(true)?;

@@ -85,7 +85,9 @@ impl Cell {
 
     /// Read a single bit at `index` (MSB-first).
     pub fn get_bit(&self, index: usize) -> bool {
-        let byte = self.data[index / 8];
+        let Some(&byte) = self.data.get(index / 8) else {
+            return false;
+        };
         let shift = 7 - (index % 8);
         ((byte >> shift) & 1) != 0
     }
@@ -101,9 +103,10 @@ impl Cell {
         let mut out = self.data.clone();
         let rem = self.bit_len % 8;
         if rem != 0 {
-            let last = out.last_mut().expect("non-empty data");
-            let mask = 0xffu8 << (8 - rem);
-            *last = (*last & mask) | (1u8 << (7 - rem));
+            if let Some(last) = out.last_mut() {
+                let mask = 0xffu8 << (8 - rem);
+                *last = (*last & mask) | (1u8 << (7 - rem));
+            }
         }
         out
     }
@@ -231,7 +234,9 @@ impl CellBuilder {
             self.data.push(0);
         }
         if bit {
-            self.data[byte_idx] |= 1u8 << bit_pos;
+            if let Some(slot) = self.data.get_mut(byte_idx) {
+                *slot |= 1u8 << bit_pos;
+            }
         }
         self.bit_len += 1;
         Ok(self)

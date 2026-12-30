@@ -28,6 +28,7 @@ pub struct OutgoingTransfer {
 pub fn wallet_v4r2_code() -> &'static Cell {
     static CODE: OnceLock<Cell> = OnceLock::new();
     CODE.get_or_init(|| {
+        // korsai-ignore[panic-reachable-from-pub]: parses compile-time constant embedded Wallet v4r2 code BoC
         cell_from_boc_base64(WALLET_V4R2_CODE_BOC_BASE64)
             .expect("embedded Wallet v4r2 code BoC must be valid")
     })

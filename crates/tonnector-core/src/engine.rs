@@ -187,8 +187,8 @@ impl InternalWallet {
             wallet_id,
             public_key_hex: self.keypair.public_key_hex(),
             address_raw: addr.to_raw(),
-            address_bounceable: addr.to_friendly(true, testnet),
-            address_non_bounceable: addr.to_friendly(false, testnet),
+            address_bounceable: addr.to_bounceable(testnet),
+            address_non_bounceable: addr.to_non_bounceable(testnet),
             state_init_boc,
             seqno: self.seqno,
         })

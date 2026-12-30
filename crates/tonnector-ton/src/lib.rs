@@ -17,7 +17,7 @@ pub mod wallet_v5r1;
 pub use address::{crc16_ccitt, format_nano_to_ton, AddressFormats, TonAddress};
 pub use boc::{
     cell_from_boc, cell_from_boc_base64, cell_to_boc, cell_to_boc_base64, cells_from_boc,
-    cells_to_boc,
+    cells_to_boc, BocChecksum,
 };
 pub use cell::{Cell, CellBuilder, CellSlice, CellTreeNode, MAX_CELL_BITS, MAX_CELL_REFS};
 pub use decoder::{

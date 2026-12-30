@@ -12,9 +12,16 @@ const BOC_INDEXED_CRC32C_MAGIC: u32 = 0xacc3_a728;
 
 const CRC32C: Crc<u32> = Crc::<u32>::new(&CRC_32_ISCSI);
 
+/// Whether to append a trailing CRC32C checksum when serializing a BoC.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BocChecksum {
+    None,
+    Crc32c,
+}
+
 /// Serialize a single root [`Cell`] into standard TON Bag of Cells (BoC) bytes.
 pub fn cell_to_boc(root: &Cell) -> Result<Vec<u8>> {
-    cells_to_boc(&[Arc::new(root.clone())], false)
+    cells_to_boc(&[Arc::new(root.clone())], BocChecksum::None)
 }
 
 /// Serialize a single root [`Cell`] into a standard Base64 BoC string.
@@ -34,13 +41,13 @@ pub fn cell_from_boc(bytes: &[u8]) -> Result<Cell> {
 
 /// Deserialize a Base64 (standard or URL-safe) BoC string into its root [`Cell`].
 pub fn cell_from_boc_base64(encoded: &str) -> Result<Cell> {
-    let bytes = from_base64_flexible(encoded)
-        .map_err(|e| TonError::InvalidBoc(format!("base64 decode failed: {e}")))?;
+    let bytes = from_base64_flexible(encoded)?;
     cell_from_boc(&bytes)
 }
 
 /// Serialize one or more root cells into a deduplicated, topologically sorted TON BoC.
-pub fn cells_to_boc(roots: &[Arc<Cell>], has_crc32c: bool) -> Result<Vec<u8>> {
+pub fn cells_to_boc(roots: &[Arc<Cell>], checksum: BocChecksum) -> Result<Vec<u8>> {
+    let has_crc32c = checksum == BocChecksum::Crc32c;
     if roots.is_empty() {
         return Err(TonError::InvalidBoc(
             "cannot serialize empty root list".into(),
@@ -130,30 +137,29 @@ pub fn cells_to_boc(roots: &[Arc<Cell>], has_crc32c: bool) -> Result<Vec<u8>> {
 
 /// Deserialize a TON BoC byte slice into all root cells.
 pub fn cells_from_boc(bytes: &[u8]) -> Result<Vec<Arc<Cell>>> {
-    if bytes.len() < 5 {
-        return Err(TonError::InvalidBoc("BoC too short".into()));
-    }
-
-    let magic = u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
-    let mut pos = 4usize;
+    let mut pos = 0usize;
+    let magic_bytes = read_slice(bytes, &mut pos, 4, "BoC too short")?;
+    let magic = u32::from_be_bytes([
+        magic_bytes[0],
+        magic_bytes[1],
+        magic_bytes[2],
+        magic_bytes[3],
+    ]);
 
     let (has_idx, has_crc32c, size_bytes) = match magic {
         BOC_GENERIC_MAGIC => {
-            let flags = bytes[pos];
-            pos += 1;
+            let flags = read_u8(bytes, &mut pos, "BoC too short")?;
             let has_idx = (flags & 0x80) != 0;
             let has_crc32c = (flags & 0x40) != 0;
             let size_bytes = (flags & 0x07) as usize;
             (has_idx, has_crc32c, size_bytes)
         }
         BOC_INDEXED_MAGIC => {
-            let size_bytes = bytes[pos] as usize;
-            pos += 1;
+            let size_bytes = read_u8(bytes, &mut pos, "BoC too short")? as usize;
             (true, false, size_bytes)
         }
         BOC_INDEXED_CRC32C_MAGIC => {
-            let size_bytes = bytes[pos] as usize;
-            pos += 1;
+            let size_bytes = read_u8(bytes, &mut pos, "BoC too short")? as usize;
             (true, true, size_bytes)
         }
         other => {
@@ -169,11 +175,7 @@ pub fn cells_from_boc(bytes: &[u8]) -> Result<Vec<Arc<Cell>>> {
         )));
     }
 
-    let off_bytes = *bytes
-        .get(pos)
-        .ok_or_else(|| TonError::InvalidBoc("unexpected EOF reading off_bytes".into()))?
-        as usize;
-    pos += 1;
+    let off_bytes = read_u8(bytes, &mut pos, "unexpected EOF reading off_bytes")? as usize;
     if off_bytes == 0 || off_bytes > 8 {
         return Err(TonError::InvalidBoc(format!(
             "invalid off_bytes: {off_bytes}"
@@ -198,10 +200,7 @@ pub fn cells_from_boc(bytes: &[u8]) -> Result<Vec<Arc<Cell>>> {
         let idx_len = cell_count
             .checked_mul(off_bytes)
             .ok_or_else(|| TonError::InvalidBoc("index size overflow".into()))?;
-        if pos + idx_len > bytes.len() {
-            return Err(TonError::InvalidBoc("truncated BoC index table".into()));
-        }
-        pos += idx_len;
+        let _ = read_slice(bytes, &mut pos, idx_len, "truncated BoC index table")?;
     }
 
     let cells_end = pos
@@ -212,22 +211,27 @@ pub fn cells_from_boc(bytes: &[u8]) -> Result<Vec<Arc<Cell>>> {
     }
 
     if has_crc32c {
-        if cells_end + 4 > bytes.len() {
-            return Err(TonError::InvalidBoc("missing trailing CRC32C".into()));
-        }
-        let expected = u32::from_le_bytes([
-            bytes[cells_end],
-            bytes[cells_end + 1],
-            bytes[cells_end + 2],
-            bytes[cells_end + 3],
-        ]);
-        let actual = CRC32C.checksum(&bytes[..cells_end]);
+        let crc_end = cells_end
+            .checked_add(4)
+            .ok_or_else(|| TonError::InvalidBoc("CRC32C offset overflow".into()))?;
+        let crc_slice = bytes
+            .get(cells_end..crc_end)
+            .ok_or_else(|| TonError::InvalidBoc("missing trailing CRC32C".into()))?;
+        let expected = u32::from_le_bytes([crc_slice[0], crc_slice[1], crc_slice[2], crc_slice[3]]);
+        let payload_slice = bytes
+            .get(..cells_end)
+            .ok_or_else(|| TonError::InvalidBoc("truncated BoC cells payload".into()))?;
+        let actual = CRC32C.checksum(payload_slice);
         if expected != actual {
             return Err(TonError::InvalidBoc(format!(
                 "CRC32C mismatch: expected 0x{expected:08x}, got 0x{actual:08x}"
             )));
         }
     }
+
+    let cells_region = bytes
+        .get(..cells_end)
+        .ok_or_else(|| TonError::InvalidBoc("truncated BoC cells payload".into()))?;
 
     struct RawCell {
         data: Vec<u8>,
@@ -238,12 +242,9 @@ pub fn cells_from_boc(bytes: &[u8]) -> Result<Vec<Arc<Cell>>> {
 
     let mut raw_cells = Vec::with_capacity(cell_count);
     for _ in 0..cell_count {
-        if pos + 2 > cells_end {
-            return Err(TonError::InvalidBoc("truncated cell descriptors".into()));
-        }
-        let d1 = bytes[pos];
-        let d2 = bytes[pos + 1];
-        pos += 2;
+        let desc = read_slice(cells_region, &mut pos, 2, "truncated cell descriptors")?;
+        let d1 = desc[0];
+        let d2 = desc[1];
 
         let refs_count = (d1 & 0x07) as usize;
         let exotic = (d1 & 0x08) != 0;
@@ -259,27 +260,19 @@ pub fn cells_from_boc(bytes: &[u8]) -> Result<Vec<Arc<Cell>>> {
         if has_hashes {
             let hash_count = (level_mask.count_ones() as usize) + 1;
             let skip = hash_count * (32 + 2);
-            if pos + skip > cells_end {
-                return Err(TonError::InvalidBoc("truncated stored hashes".into()));
-            }
-            pos += skip;
+            let _ = read_slice(cells_region, &mut pos, skip, "truncated stored hashes")?;
         }
 
         let data_bytes = ((d2 >> 1) + (d2 & 1)) as usize;
         let padded = (d2 & 1) != 0;
-        if pos + data_bytes > cells_end {
-            return Err(TonError::InvalidBoc("truncated cell data".into()));
-        }
-
-        let mut data = bytes[pos..pos + data_bytes].to_vec();
-        pos += data_bytes;
+        let mut data =
+            read_slice(cells_region, &mut pos, data_bytes, "truncated cell data")?.to_vec();
 
         let bit_len = if padded {
-            if data.is_empty() {
+            let Some(last) = data.last_mut() else {
                 return Err(TonError::InvalidBoc("padded cell with 0 bytes".into()));
-            }
-            let last = *data.last().unwrap();
-            if last == 0 {
+            };
+            if *last == 0 {
                 return Err(TonError::InvalidBoc(
                     "invalid completion tag in padded cell".into(),
                 ));
@@ -287,7 +280,7 @@ pub fn cells_from_boc(bytes: &[u8]) -> Result<Vec<Arc<Cell>>> {
             let trailing_zeros = last.trailing_zeros() as usize;
             let bits_in_last = 7 - trailing_zeros;
             // Clear the completion tag bit (`1 << trailing_zeros`)
-            *data.last_mut().unwrap() &= !(1u8 << trailing_zeros);
+            *last &= !(1u8 << trailing_zeros);
             (data_bytes - 1) * 8 + bits_in_last
         } else {
             data_bytes * 8
@@ -295,7 +288,7 @@ pub fn cells_from_boc(bytes: &[u8]) -> Result<Vec<Arc<Cell>>> {
 
         let mut ref_indices = Vec::with_capacity(refs_count);
         for _ in 0..refs_count {
-            let idx = read_be_uint(bytes, &mut pos, size_bytes)? as usize;
+            let idx = read_be_uint(cells_region, &mut pos, size_bytes)? as usize;
             if idx >= cell_count {
                 return Err(TonError::InvalidBoc(format!(
                     "cell ref index {idx} out of bounds ({cell_count})"
@@ -314,17 +307,20 @@ pub fn cells_from_boc(bytes: &[u8]) -> Result<Vec<Arc<Cell>>> {
 
     // Reconstruct cells bottom-up (children have higher indices than parents).
     let mut built: Vec<Option<Arc<Cell>>> = vec![None; cell_count];
-    for idx in (0..cell_count).rev() {
-        let raw = &raw_cells[idx];
+    for (idx, raw) in raw_cells.iter().enumerate().rev() {
         let mut refs = Vec::with_capacity(raw.ref_indices.len());
         for &ridx in &raw.ref_indices {
-            let child = built[ridx]
-                .clone()
+            let child = built
+                .get(ridx)
+                .and_then(|c| c.as_ref())
+                .cloned()
                 .ok_or_else(|| TonError::InvalidBoc("non-topological BoC reference".into()))?;
             refs.push(child);
         }
         let cell = Cell::new(raw.data.clone(), raw.bit_len, refs, raw.exotic)?;
-        built[idx] = Some(Arc::new(cell));
+        if let Some(slot) = built.get_mut(idx) {
+            *slot = Some(Arc::new(cell));
+        }
     }
 
     let mut roots = Vec::with_capacity(root_indices.len());
@@ -339,6 +335,25 @@ pub fn cells_from_boc(bytes: &[u8]) -> Result<Vec<Arc<Cell>>> {
     Ok(roots)
 }
 
+fn read_u8(buf: &[u8], pos: &mut usize, err_msg: &str) -> Result<u8> {
+    let byte = *buf
+        .get(*pos)
+        .ok_or_else(|| TonError::InvalidBoc(err_msg.into()))?;
+    *pos += 1;
+    Ok(byte)
+}
+
+fn read_slice<'a>(buf: &'a [u8], pos: &mut usize, len: usize, err_msg: &str) -> Result<&'a [u8]> {
+    let end = pos
+        .checked_add(len)
+        .ok_or_else(|| TonError::InvalidBoc("BoC offset overflow".into()))?;
+    let slice = buf
+        .get(*pos..end)
+        .ok_or_else(|| TonError::InvalidBoc(err_msg.into()))?;
+    *pos = end;
+    Ok(slice)
+}
+
 fn min_bytes_for_uint(n: u64) -> usize {
     if n == 0 {
         return 1;
@@ -349,17 +364,17 @@ fn min_bytes_for_uint(n: u64) -> usize {
 
 fn write_be_uint(out: &mut Vec<u8>, value: u64, byte_len: usize) {
     let bytes = value.to_be_bytes();
-    out.extend_from_slice(&bytes[8 - byte_len..]);
+    let start = bytes.len().saturating_sub(byte_len);
+    if let Some(slice) = bytes.get(start..) {
+        out.extend_from_slice(slice);
+    }
 }
 
 fn read_be_uint(buf: &[u8], pos: &mut usize, byte_len: usize) -> Result<u64> {
-    if *pos + byte_len > buf.len() {
-        return Err(TonError::InvalidBoc("unexpected EOF".into()));
-    }
+    let slice = read_slice(buf, pos, byte_len, "unexpected EOF")?;
     let mut acc = 0u64;
-    for &b in &buf[*pos..*pos + byte_len] {
+    for &b in slice {
         acc = (acc << 8) | u64::from(b);
     }
-    *pos += byte_len;
     Ok(acc)
 }

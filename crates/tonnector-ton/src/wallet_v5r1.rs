@@ -17,7 +17,9 @@ const ACTION_SEND_MSG_TAG: u32 = 0x0ec3_c86d;
 pub fn wallet_v5r1_code() -> &'static Cell {
     static CODE: OnceLock<Cell> = OnceLock::new();
     CODE.get_or_init(|| {
+        // korsai-ignore[panic-reachable-from-pub]: parses compile-time constant embedded Wallet W5 code hex
         let bytes = from_hex(WALLET_V5R1_CODE_BOC_HEX).expect("valid v5r1 hex");
+        // korsai-ignore[panic-reachable-from-pub]: parses compile-time constant embedded Wallet W5 code BoC
         cell_from_boc(&bytes).expect("embedded Wallet W5 (v5r1) code BoC must be valid")
     })
 }

@@ -137,6 +137,7 @@ fn decode_payload_cell_depth(cell: &Cell, testnet: bool, depth: usize) -> Decode
     match opcode {
         OP_TEXT_COMMENT => {
             if let Ok(bytes) = slice.load_snake_bytes() {
+                // korsai-ignore[silent-error]: non-UTF-8 0x00000000 payloads intentionally fall back to Unknown
                 if let Ok(text) = String::from_utf8(bytes) {
                     return DecodedPayload::TextComment { text };
                 }
@@ -291,6 +292,7 @@ fn decode_stonfi_swap(opcode: u32, slice: &mut CellSlice<'_>, testnet: bool) -> 
         .ok()
         .flatten()
         .map(|a| a.formats(testnet));
+    // korsai-ignore[silent-error]: referral flag bit is optional in truncated STON.fi swap payloads
     let has_referral = slice.load_bit().unwrap_or(false);
 
     DecodedPayload::StonfiSwap {
@@ -364,6 +366,29 @@ pub fn build_text_comment_cell(comment: &str) -> Result<Cell> {
     Ok(b.build())
 }
 
+fn store_transfer_tail(
+    b: &mut CellBuilder,
+    destination: &TonAddress,
+    response_destination: Option<&TonAddress>,
+    forward_ton_amount: u128,
+    forward_payload: Option<Cell>,
+) -> Result<()> {
+    store_addr_std(b, destination)?;
+    store_maybe_addr(b, response_destination)?;
+    b.store_bit(false)?; // custom_payload = nothing
+    store_coins(b, forward_ton_amount)?;
+    match forward_payload {
+        Some(fwd) => {
+            b.store_bit(true)?;
+            b.store_ref(fwd)?;
+        }
+        None => {
+            b.store_bit(false)?;
+        }
+    }
+    Ok(())
+}
+
 /// Build a TEP-74 Jetton Transfer (`0x0f8a7ea5`) payload [`Cell`].
 pub fn build_jetton_transfer_cell(
     query_id: u64,
@@ -377,19 +402,13 @@ pub fn build_jetton_transfer_cell(
     b.store_uint(OP_JETTON_TRANSFER as u128, 32)?;
     b.store_uint(query_id as u128, 64)?;
     store_coins(&mut b, amount)?;
-    store_addr_std(&mut b, destination)?;
-    store_maybe_addr(&mut b, response_destination)?;
-    b.store_bit(false)?; // custom_payload = nothing
-    store_coins(&mut b, forward_ton_amount)?;
-    match forward_payload {
-        Some(fwd) => {
-            b.store_bit(true)?;
-            b.store_ref(fwd)?;
-        }
-        None => {
-            b.store_bit(false)?;
-        }
-    }
+    store_transfer_tail(
+        &mut b,
+        destination,
+        response_destination,
+        forward_ton_amount,
+        forward_payload,
+    )?;
     Ok(b.build())
 }
 
@@ -404,18 +423,12 @@ pub fn build_nft_transfer_cell(
     let mut b = CellBuilder::new();
     b.store_uint(OP_NFT_TRANSFER as u128, 32)?;
     b.store_uint(query_id as u128, 64)?;
-    store_addr_std(&mut b, new_owner)?;
-    store_maybe_addr(&mut b, response_destination)?;
-    b.store_bit(false)?; // custom_payload = nothing
-    store_coins(&mut b, forward_amount)?;
-    match forward_payload {
-        Some(fwd) => {
-            b.store_bit(true)?;
-            b.store_ref(fwd)?;
-        }
-        None => {
-            b.store_bit(false)?;
-        }
-    }
+    store_transfer_tail(
+        &mut b,
+        new_owner,
+        response_destination,
+        forward_amount,
+        forward_payload,
+    )?;
     Ok(b.build())
 }

@@ -131,9 +131,17 @@ async fn main() -> Result<()> {
     let engine_shutdown = engine.clone();
     axum::serve(listener, app)
         .with_graceful_shutdown(async move {
-            let _ = tokio::signal::ctrl_c().await;
+            if let Err(err) = tokio::signal::ctrl_c().await {
+                tracing::warn!(error = %err, "failed to listen for Ctrl+C shutdown signal");
+            }
             if let Some(ref path) = state_file_for_shutdown {
-                let _ = engine_shutdown.save_state_file(path);
+                if let Err(err) = engine_shutdown.save_state_file_async(path).await {
+                    tracing::warn!(
+                        path = %path.display(),
+                        error = %err,
+                        "failed to persist state file on shutdown"
+                    );
+                }
             }
             tracing::info!("shutting down tonnector");
         })

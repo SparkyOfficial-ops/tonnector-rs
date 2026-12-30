@@ -16,10 +16,17 @@ async fn run_ws_loop(socket: WebSocket, state: AppState) {
 
     // Send initial snapshot immediately upon WebSocket connect.
     if let Ok(wallet) = state.engine.active_wallet() {
+        let wallets = match state.engine.list_wallets() {
+            Ok(list) => list,
+            Err(err) => {
+                tracing::warn!(error = %err, "failed to list wallets for WebSocket snapshot");
+                Vec::new()
+            }
+        };
         let snapshot = json!({
             "event": "snapshot",
             "wallet": wallet,
-            "wallets": state.engine.list_wallets().unwrap_or_default(),
+            "wallets": wallets,
             "sessions": state.engine.list_sessions(),
             "requests": state.engine.list_requests(),
             "policy": state.engine.policy(),
@@ -42,13 +49,16 @@ async fn run_ws_loop(socket: WebSocket, state: AppState) {
         tokio::select! {
             ev = engine_rx.recv() => {
                 match ev {
-                    Ok(engine_event) => {
-                        if let Ok(text) = serde_json::to_string(&engine_event) {
+                    Ok(engine_event) => match serde_json::to_string(&engine_event) {
+                        Ok(text) => {
                             if sender.send(Message::Text(text.into())).await.is_err() {
                                 break;
                             }
                         }
-                    }
+                        Err(err) => {
+                            tracing::warn!(error = %err, "failed to serialize engine event for WebSocket");
+                        }
+                    },
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                 }

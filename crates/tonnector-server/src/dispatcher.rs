@@ -27,7 +27,10 @@ pub fn create_bridge_dispatcher(state: AppState) -> MessageHook {
                 }
                 if let Some(outbound) = maybe_outbound {
                     state.dispatch_outbound(outbound);
-                    state.persist_if_configured();
+                    let state_persist = state.clone();
+                    tokio::spawn(async move {
+                        state_persist.persist_if_configured().await;
+                    });
                 }
             }
             Ok(None) => {

@@ -102,7 +102,7 @@ pub async fn select_wallet(
         .select_wallet(body.wallet_id.as_deref(), body.network, body.version)
     {
         Ok(wallet) => {
-            state.persist_if_configured();
+            state.persist_if_configured().await;
             Json(wallet).into_response()
         }
         Err(err) => core_error_response(err),
@@ -142,7 +142,7 @@ pub async fn add_wallet(
         body.activate,
     ) {
         Ok(wallet) => {
-            state.persist_if_configured();
+            state.persist_if_configured().await;
             (StatusCode::CREATED, Json(wallet)).into_response()
         }
         Err(err) => core_error_response(err),
@@ -162,7 +162,7 @@ pub async fn disconnect_session(
     match state.engine.disconnect_session(&dapp_client_id) {
         Ok(outbound) => {
             state.dispatch_outbound(outbound);
-            state.persist_if_configured();
+            state.persist_if_configured().await;
             Json(json!({ "ok": true, "dappClientId": dapp_client_id })).into_response()
         }
         Err(err) => core_error_response(err),
@@ -188,7 +188,7 @@ pub async fn manual_connect(
         Ok((req, outbound)) => {
             if let Some(msg) = outbound {
                 state.dispatch_outbound(msg);
-                state.persist_if_configured();
+                state.persist_if_configured().await;
             }
             Json(req).into_response()
         }

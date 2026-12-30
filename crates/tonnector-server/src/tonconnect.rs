@@ -141,7 +141,7 @@ pub async fn handle_universal_link(
 
     if let Some(msg) = outbound {
         state.dispatch_outbound(msg);
-        state.persist_if_configured();
+        state.persist_if_configured().await;
     }
 
     match request.status {

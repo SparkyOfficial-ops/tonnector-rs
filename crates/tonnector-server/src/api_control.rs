@@ -66,7 +66,7 @@ pub async fn approve_request(State(state): State<AppState>, Path(id): Path<Strin
     match state.engine.approve_request(&id) {
         Ok((req, outbound)) => {
             state.dispatch_outbound(outbound);
-            state.persist_if_configured();
+            state.persist_if_configured().await;
             Json(req).into_response()
         }
         Err(err) => core_error_response(err),

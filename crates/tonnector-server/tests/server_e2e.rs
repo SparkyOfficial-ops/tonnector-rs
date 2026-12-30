@@ -84,7 +84,7 @@ async fn full_http_sse_and_control_api_e2e_flow() {
     assert!(tc_resp.status().is_success());
 
     // 5. dApp receives encrypted connect event on bridge & verifies ton_proof
-    let connect_msg = tokio::time::timeout(Duration::from_secs(3), dapp_sub.rx.recv())
+    let connect_msg = tokio::time::timeout(Duration::from_secs(3), dapp_sub.recv())
         .await
         .unwrap()
         .unwrap();
@@ -130,8 +130,6 @@ async fn full_http_sse_and_control_api_e2e_flow() {
             .await
             .unwrap()
     });
-
-    tokio::time::sleep(Duration::from_millis(50)).await;
 
     let dest = TonAddress::new(0, [0x77u8; 32]);
     let jetton_boc = cell_to_boc_base64(
@@ -182,7 +180,7 @@ async fn full_http_sse_and_control_api_e2e_flow() {
     assert!(approve_resp.status().is_success());
 
     // 9. dApp receives signed BoC response on bridge!
-    let tx_reply = tokio::time::timeout(Duration::from_secs(3), dapp_sub.rx.recv())
+    let tx_reply = tokio::time::timeout(Duration::from_secs(3), dapp_sub.recv())
         .await
         .unwrap()
         .unwrap();

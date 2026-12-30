@@ -66,7 +66,13 @@ impl AppState {
             .timeout(Duration::from_secs(10))
             .user_agent(format!("tonnector-rs/{}", env!("CARGO_PKG_VERSION")))
             .build()
-            .expect("reqwest rustls client");
+            .unwrap_or_else(|err| {
+                tracing::warn!(
+                    error = %err,
+                    "failed to build configured reqwest client; falling back to default"
+                );
+                reqwest::Client::new()
+            });
         Self {
             config: Arc::new(config),
             engine,
@@ -106,9 +112,9 @@ impl AppState {
     }
 
     /// Persist active sessions and seqnos to `--state-file` if configured.
-    pub fn persist_if_configured(&self) {
+    pub async fn persist_if_configured(&self) {
         if let Some(ref path) = self.config.state_file {
-            if let Err(err) = self.engine.save_state_file(path) {
+            if let Err(err) = self.engine.save_state_file_async(path).await {
                 tracing::warn!(path = %path.display(), error = %err, "failed to persist state file");
             }
         }

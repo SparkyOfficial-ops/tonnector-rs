@@ -67,61 +67,61 @@ impl TuiApp {
         };
     }
 
-    pub fn approve_selected(&mut self) {
+    fn resolve_selected<F>(&mut self, action: F, ok_prefix: &str, err_prefix: &str)
+    where
+        F: FnOnce(
+            &WalletEngine,
+            &str,
+        )
+            -> tonnector_core::Result<(WalletRequest, tonnector_core::OutboundBridgeMessage)>,
+    {
         let reqs = self.requests();
         let Some(req) = reqs.get(self.selected_request) else {
             self.status_message = "No request selected".into();
             return;
         };
         if req.status != RequestStatus::Pending {
-            self.status_message = format!("Request {} already resolved", &req.id[..8]);
+            let short_id: String = req.id.chars().take(8).collect();
+            self.status_message = format!("Request {short_id} already resolved");
             return;
         }
-        match self.engine.approve_request(&req.id) {
+        match action(&self.engine, &req.id) {
             Ok((updated, outbound)) => {
-                let _ = self.bridge.publish(
+                if let Err(err) = self.bridge.publish(
                     &outbound.from,
                     &outbound.to,
                     outbound.encrypted_base64,
                     None,
                     Some(outbound.topic),
-                );
-                self.status_message = format!("Approved: {}", updated.summary);
+                ) {
+                    self.status_message =
+                        format!("{ok_prefix}: {} (bridge error: {err})", updated.summary);
+                } else {
+                    self.status_message = format!("{ok_prefix}: {}", updated.summary);
+                }
             }
             Err(err) => {
-                self.status_message = format!("Approve error: {err}");
+                self.status_message = format!("{err_prefix}: {err}");
             }
         }
     }
 
+    pub fn approve_selected(&mut self) {
+        self.resolve_selected(
+            |engine, id| engine.approve_request(id),
+            "Approved",
+            "Approve error",
+        );
+    }
+
     pub fn reject_selected(&mut self) {
-        let reqs = self.requests();
-        let Some(req) = reqs.get(self.selected_request) else {
-            self.status_message = "No request selected".into();
-            return;
-        };
-        if req.status != RequestStatus::Pending {
-            self.status_message = format!("Request {} already resolved", &req.id[..8]);
-            return;
-        }
-        match self
-            .engine
-            .reject_request(&req.id, error_codes::USER_DECLINED_TX, "Rejected in TUI")
-        {
-            Ok((updated, outbound)) => {
-                let _ = self.bridge.publish(
-                    &outbound.from,
-                    &outbound.to,
-                    outbound.encrypted_base64,
-                    None,
-                    Some(outbound.topic),
-                );
-                self.status_message = format!("Rejected (300): {}", updated.summary);
-            }
-            Err(err) => {
-                self.status_message = format!("Reject error: {err}");
-            }
-        }
+        self.resolve_selected(
+            |engine, id| {
+                engine.reject_request(id, error_codes::USER_DECLINED_TX, "Rejected in TUI")
+            },
+            "Rejected (300)",
+            "Reject error",
+        );
     }
 
     pub fn toggle_network(&mut self) {

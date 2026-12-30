@@ -257,12 +257,12 @@ fn render_frames_view(frame: &mut Frame, app: &TuiApp, area: Rect) {
         frames
             .into_iter()
             .map(|f| {
+                let from_short: String = f.from.chars().take(10).collect();
+                let to_short: String = f.to.chars().take(10).collect();
                 ListItem::new(format!(
-                    "  #{:<4} {:<14} {}… -> {}… ({}B, ttl {}s)",
+                    "  #{:<4} {:<14} {from_short}… -> {to_short}… ({}B, ttl {}s)",
                     f.event_id,
                     f.topic.unwrap_or_else(|| "msg".into()),
-                    &f.from[..f.from.len().min(10)],
-                    &f.to[..f.to.len().min(10)],
                     f.bytes_len,
                     f.ttl_secs,
                 ))

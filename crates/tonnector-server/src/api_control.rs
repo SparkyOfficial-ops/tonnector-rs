@@ -30,10 +30,7 @@ pub async fn get_chaos(State(state): State<AppState>) -> Response {
 }
 
 /// `POST /api/v1/chaos`, updates engine chaos settings and syncs bridge latency/SSE drop rules.
-pub async fn set_chaos(
-    State(state): State<AppState>,
-    Json(update): Json<ChaosUpdate>,
-) -> Response {
+pub async fn set_chaos(State(state): State<AppState>, Json(update): Json<ChaosUpdate>) -> Response {
     let updated = state.engine.update_chaos(update);
     state.bridge.set_chaos(BridgeChaos {
         latency_ms: updated.latency_ms,

@@ -138,13 +138,7 @@ pub fn cells_to_boc(roots: &[Arc<Cell>], checksum: BocChecksum) -> Result<Vec<u8
 /// Deserialize a TON BoC byte slice into all root cells.
 pub fn cells_from_boc(bytes: &[u8]) -> Result<Vec<Arc<Cell>>> {
     let mut pos = 0usize;
-    let magic_bytes = read_slice(bytes, &mut pos, 4, "BoC too short")?;
-    let magic = u32::from_be_bytes([
-        magic_bytes[0],
-        magic_bytes[1],
-        magic_bytes[2],
-        magic_bytes[3],
-    ]);
+    let magic = u32::from_be_bytes(read_array::<4>(bytes, &mut pos, "BoC too short")?);
 
     let (has_idx, has_crc32c, size_bytes) = match magic {
         BOC_GENERIC_MAGIC => {
@@ -217,7 +211,10 @@ pub fn cells_from_boc(bytes: &[u8]) -> Result<Vec<Arc<Cell>>> {
         let crc_slice = bytes
             .get(cells_end..crc_end)
             .ok_or_else(|| TonError::InvalidBoc("missing trailing CRC32C".into()))?;
-        let expected = u32::from_le_bytes([crc_slice[0], crc_slice[1], crc_slice[2], crc_slice[3]]);
+        let crc_bytes: [u8; 4] = crc_slice
+            .try_into()
+            .map_err(|_| TonError::InvalidBoc("missing trailing CRC32C".into()))?;
+        let expected = u32::from_le_bytes(crc_bytes);
         let payload_slice = bytes
             .get(..cells_end)
             .ok_or_else(|| TonError::InvalidBoc("truncated BoC cells payload".into()))?;
@@ -242,9 +239,7 @@ pub fn cells_from_boc(bytes: &[u8]) -> Result<Vec<Arc<Cell>>> {
 
     let mut raw_cells = Vec::with_capacity(cell_count);
     for _ in 0..cell_count {
-        let desc = read_slice(cells_region, &mut pos, 2, "truncated cell descriptors")?;
-        let d1 = desc[0];
-        let d2 = desc[1];
+        let [d1, d2] = read_array::<2>(cells_region, &mut pos, "truncated cell descriptors")?;
 
         let refs_count = (d1 & 0x07) as usize;
         let exotic = (d1 & 0x08) != 0;
@@ -341,6 +336,13 @@ fn read_u8(buf: &[u8], pos: &mut usize, err_msg: &str) -> Result<u8> {
         .ok_or_else(|| TonError::InvalidBoc(err_msg.into()))?;
     *pos += 1;
     Ok(byte)
+}
+
+fn read_array<const N: usize>(buf: &[u8], pos: &mut usize, err_msg: &str) -> Result<[u8; N]> {
+    let slice = read_slice(buf, pos, N, err_msg)?;
+    slice
+        .try_into()
+        .map_err(|_| TonError::InvalidBoc(err_msg.into()))
 }
 
 fn read_slice<'a>(buf: &'a [u8], pos: &mut usize, len: usize, err_msg: &str) -> Result<&'a [u8]> {
